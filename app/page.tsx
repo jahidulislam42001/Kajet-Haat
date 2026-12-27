@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { TRADES } from "@/lib/trades";
 import { WORKERS } from "@/lib/people";
-import { House } from "@/components/House";
+import { House, Skyline } from "@/components/House";
 import { HomeAsk, OnTheWay } from "@/components/HomeAsk";
 import { Speak } from "@/components/Voice";
 import { Thing } from "@/components/Thing";
@@ -17,6 +17,7 @@ export default function Home() {
     <>
       <OnTheWay />
       <section className="hero">
+        <Skyline />
         <div className="hero-words">
           <h1>কী নষ্ট হয়েছে? ছবিতে চাপ দিন।</h1>
           <p>কাছের মিস্ত্রি আপনার বাসায় চলে আসবে।</p>
@@ -39,15 +40,15 @@ export default function Home() {
         <h2>তিন ধাপে কাজ শেষ</h2>
         <ol>
           <li>
-            <div className="how-art" style={{ background: "#A9E6F6" }}><Thing id="plumber" size={104} /><svg className="hand" viewBox="0 0 60 70" aria-hidden="true" fill="#D9A06F" stroke="#221A57" strokeWidth="3.500" strokeLinejoin="round" strokeLinecap="round"><path d="M22 34V9a5 5 0 0 1 10 0v20l16 4c5 1 7 4 6 9l-3 14c-1 6-5 9-10 9H30c-4 0-7-2-9-5L8 43c-2-4 3-8 7-5z" /><path d="M32 29v8M41 32v6" /></svg></div>
+            <div className="how-art tap"><Thing id="plumber" size={104} /><i /></div>
             <h3>ছবিতে চাপ দিন</h3><p>যেটা নষ্ট, সেটার ছবি বেছে নিন। মুখেও বলতে পারেন।</p>
           </li>
           <li>
-            <div className="how-art" style={{ background: "#FFE08A" }}><Portrait look={crew[0].look} className="p1" /><Portrait look={crew[1].look} className="p2" /><Portrait look={crew[2].look} className="p3" /></div>
+            <div className="how-art trio"><Portrait look={crew[0].look} className="p1" /><Portrait look={crew[1].look} className="p2" /><Portrait look={crew[2].look} className="p3" /></div>
             <h3>মানুষ বেছে নিন</h3><p>আগেই দেখবেন কত টাকা লাগবে, আর কতজন তার কাজে খুশি।</p>
           </li>
           <li>
-            <div className="how-art" style={{ background: "#A6E8C8" }}><span className="note n500">৫০০</span><Face mood={3} size={92} /></div>
+            <div className="how-art paid"><span className="note n500">৫০০</span><Face mood={3} size={92} /></div>
             <h3>কাজ শেষে টাকা দিন</h3><p>টাকা সরাসরি মিস্ত্রির হাতে দেবেন। আগে কিছু দিতে হবে না।</p>
           </li>
         </ol>

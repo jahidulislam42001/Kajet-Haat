@@ -35,7 +35,7 @@ export function AreaPicker({ value, onPick }: { value: string; onPick: (id: stri
   };
   return (
     <div className="areas">
-      <button type="button" className="btn sun" onClick={locate}><Icon name="pin" />আমি যেখানে আছি</button>
+      <button type="button" className="btn plain" onClick={locate}><Icon name="pin" />আমি যেখানে আছি</button>
       {note && <p role="status">{note}</p>}
       <div className="area-list">
         {AREAS.map((a) => (
@@ -122,7 +122,7 @@ export function PhoneCheck({ onDone }: { onDone: (phone: string) => void }) {
       <label className="field"><span>মোবাইল নম্বর</span>
         <input className="digits" type="tel" inputMode="tel" autoComplete="tel" value={toBnDigits(phone)} onChange={(e) => setPhone(toEnDigits(e.target.value))} placeholder="০১৭১২৩৪৫৬৭৮" /></label>
       {note && <p className="warn" role="alert">{note}</p>}
-      <button className="btn rani">কোড পাঠান</button>
+      <button className="btn main">কোড পাঠান</button>
     </form>
   );
   return (

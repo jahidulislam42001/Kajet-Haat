@@ -5,6 +5,6 @@ import { BRAND } from "@/lib/brand";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND.name, short_name: BRAND.name, description: BRAND.line, lang: "bn", start_url: "/", display: "standalone",
-    background_color: "#FFCB2E", theme_color: "#DB1A6B", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    background_color: "#0C2D35", theme_color: "#0C2D35", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }

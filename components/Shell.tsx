@@ -7,11 +7,10 @@ import { Icon } from "./Icons";
 
 export function Logo() {
   return (
-    <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" fill="none" stroke="#221A57" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 28h40v28H12z" fill="#fff" />
-      <path d="M8 10h48l4 16H4z" fill="#FFCB2E" />
-      <path d="M4 26a9.300 9.300 0 0 0 18.700 0 9.300 9.300 0 0 0 18.600 0A9.300 9.300 0 0 0 60 26z" fill="#0B7F46" />
-      <path d="M24 56V44a8 8 0 0 1 16 0v12" fill="#DB1A6B" />
+    <svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true">
+      <path d="M14 0h36a14 14 0 0 1 14 14v36a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50V14A14 14 0 0 1 14 0z" fill="#E9A63C" />
+      <path d="M15 30h34v21H37V40a5 5 0 0 0-10 0v11H15z" fill="#0C2D35" />
+      <path d="M16 13h32l6 13H10z" fill="#0C2D35" /><path d="M10 26h11a5.500 5.500 0 0 1-11 0zM32 26h11a5.500 5.500 0 0 1-11 0z" fill="#0C2D35" /><path d="M21 26h11a5.500 5.500 0 0 1-11 0zM43 26h11a5.500 5.500 0 0 1-11 0z" fill="#FFF6E4" />
     </svg>
   );
 }
@@ -38,7 +37,6 @@ export function Header() {
           ))}
         </nav>
       </header>
-      <div className="awning" aria-hidden="true" />
     </>
   );
 }

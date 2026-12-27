@@ -1,136 +1,150 @@
 import type { TradeId } from "@/lib/trades";
+import { m } from "./ArtDefs";
 
-const INK = "#221A57";
+/** The cutting edge of a saw, from one end to the other. */
+function teeth(x1: number, y1: number, x2: number, y2: number, n: number, deep: number) {
+  const [dx, dy] = [(x2 - x1) / n, (y2 - y1) / n];
+  const len = Math.hypot(dx, dy);
+  const [nx, ny] = [(-dy / len) * deep, (dx / len) * deep];
+  return Array.from({ length: n }, (_, i) =>
+    `L${(x1 + dx * (i + 0.5) - nx).toFixed(1)} ${(y1 + dy * (i + 0.5) - ny).toFixed(1)}L${(x1 + dx * (i + 1)).toFixed(1)} ${(y1 + dy * (i + 1)).toFixed(1)}`).join("");
+}
+const Shade = ({ y = 108, rx = 46 }: { y?: number; rx?: number }) => <ellipse cx="60" cy={y} rx={rx} ry="5" fill="#10231f" opacity=".13" />;
+const shine = { stroke: "#fff", strokeLinecap: "round" as const, fill: "none", opacity: 0.75 };
 
-/** One drawing per trade, all on a 120 x 120 board with the same thick ink line. */
+/** A box seen slightly from the right, so it has a front, a side and a top. */
+const Box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => (
+  <g>
+    <path d={`M${x} ${y}h${w}v${h}h${-w}z`} fill={m("card")} />
+    <path d={`M${x + w} ${y}l9-7v${h}l-9 7z`} fill="#8d653c" />
+    <path d={`M${x} ${y}l9-7h${w}l-9 7z`} fill="#e2bf96" />
+    <path d={`M${x + w / 2 - 4} ${y}h8v${h * 0.36}h-8z`} fill="#efdfc4" opacity=".85" />
+    <path d={`M${x + 5} ${y + h - 8}h9M${x + 5} ${y + h - 5}h6`} stroke="#7c5730" strokeWidth="1.3" opacity=".6" />
+  </g>
+);
+const Wheel = ({ x, y, r }: { x: number; y: number; r: number }) => (
+  <g>
+    <circle cx={x} cy={y} r={r} fill="none" stroke="#1d2528" strokeWidth="3.600" />
+    <circle cx={x} cy={y} r={r - 2.6} fill="none" stroke="#a5b1b5" strokeWidth="1" />
+    {Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 8;
+      const [c, s] = [Math.cos(a) * (r - 2), Math.sin(a) * (r - 2)];
+      return <path key={i} d={`M${(x - c).toFixed(1)} ${(y - s).toFixed(1)}L${(x + c).toFixed(1)} ${(y + s).toFixed(1)}`} stroke="#8b999e" strokeWidth=".7" />;
+    })}
+    <circle cx={x} cy={y} r="2.600" fill="#45535a" />
+  </g>
+);
+
+/** The cycle van, also used on the street under the house. */
+export const CycleVan = () => (
+  <g>
+    <Box x={14} y={34} w={26} h={22} /><Box x={43} y={26} w={24} h={30} />
+    <path d="M8 57h70v6H8z" fill={m("wood")} /><path d="M8 63h70v2.500H8z" fill="#5f3f24" />
+    <path d="M26 65v18M74 64h14l12-22M88 64l12 22M96 50l4 36M74 64l14 22h12" stroke="#2b383c" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M94 42h13" stroke="#1b2529" strokeWidth="4" strokeLinecap="round" /><path d="M78 51h13c0 4-3 5-6 5s-7-1-7-5z" fill="#1b2529" />
+    <Wheel x={26} y={86} r={17} /><Wheel x={100} y={87} r={16} />
+  </g>
+);
+
 const ART: Record<TradeId, React.ReactNode> = {
   plumber: (
     <>
-      <path d="M52 20h28M66 20v14" />
-      <circle cx="66" cy="19" r="6" fill="#DB1A6B" />
-      <path d="M14 38h16v34H14z" fill="#9AA6C8" />
-      <path d="M30 42h20c2-6 8-9 16-9s15 4 17 10c10 2 17 10 17 21v8H80v-6c0-3-2-5-5-5H30z" fill="#E9EEFA" />
-      <path d="M38 48h14" stroke="#fff" strokeWidth="5" />
-      <path d="M76 72h28v9H76z" fill="#9AA6C8" />
-      <path d="M90 90c6 8 9 12 9 16a9 9 0 0 1-18 0c0-4 3-8 9-16z" fill="#2E9FE6" />
+      <path d="M10 36h9a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3h-9z" fill={m("chrome")} />
+      <path d="M22 44h34c18 0 32 9 32 29v9H70v-6c0-7-5-11-13-11H22z" fill={m("chrome")} />
+      <path d="M48 31h11v15H48z" fill={m("chrome")} /><path d="M34 21h39a5 5 0 0 1 0 10H34a5 5 0 0 1 0-10z" fill={m("chrome")} />
+      <path d="M67 80h24v6H67z" fill="#65747a" />
+      <path d="M26 48.500h32c10 0 18 3 22 10" {...shine} strokeWidth="2.400" />
+      <path d="M79 91c5 7 8 11 8 15.500a8 8 0 0 1-16 0c0-4.500 3-8.500 8-15.500z" fill={m("water")} /><path d="M75.500 106a4 4 0 0 0 2.500 4" {...shine} strokeWidth="1.600" />
     </>
   ),
   electrician: (
     <>
-      <path d="M60 12c-19 0-33 14-33 32 0 13 7 20 13 27 3 4 4 8 4 12h32c0-4 1-8 4-12 6-7 13-14 13-27 0-18-14-32-33-32z" fill="#FFD84A" />
-      <path d="M48 50l8 9 8-9 8 9M56 59v23M66 59v23" />
-      <path d="M40 34c2-6 6-9 11-10" stroke="#fff" strokeWidth="5" />
-      <path d="M44 83h32v10H44zM48 93h24v9H48z" fill="#9AA6C8" />
-      <path d="M54 102h12v6H54z" fill={INK} />
+      <circle cx="60" cy="48" r="52" fill={m("glow")} />
+      <path d="M60 13c-18 0-31 13-31 30 0 12 7 19 12 26 3 4 4 8 4 12h30c0-4 1-8 4-12 5-7 12-14 12-26 0-17-13-30-31-30z" fill={m("glass")} />
+      <path d="M52 81l-3-30 7 8 4-7 4 7 7-8-3 30" stroke="#a9691a" strokeWidth="1.600" fill="none" strokeLinejoin="round" />
+      <path d="M38 41c1-9 7-15 15-18" {...shine} strokeWidth="3.600" />
+      <path d="M45 82h30v5a3 3 0 0 1-3 3H48a3 3 0 0 1-3-3z" fill={m("chrome")} /><path d="M47 91h26v4a3 3 0 0 1-3 3H50a3 3 0 0 1-3-3z" fill={m("chrome")} />
+      <path d="M50 99h20l-4 7H54z" fill="#26323a" />
     </>
   ),
   painter: (
     <>
-      <path d="M18 74h52v32H18z" fill="#DB1A6B" stroke="none" />
-      <path d="M18 74v32M30 106v6M48 106v4" stroke="#DB1A6B" strokeWidth="8" />
-      <path d="M16 20h72v30H16z" fill="#FF6FA3" />
-      <path d="M24 28h40" stroke="#fff" strokeWidth="5" />
-      <path d="M88 35h14v28H76v10" />
-      <path d="M69 73h14v36a7 7 0 0 1-14 0z" fill="#FFCB2E" />
+      <path d="M14 46h50v44c-5 5-8-2-13 2s-8 7-12 2-8 2-12-1-8 1-13-3z" fill="#7fae9c" /><path d="M14 46h50v10H14z" fill="#5c8f7d" opacity=".5" />
+      <path d="M12 20h68a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z" fill={m("green")} /><path d="M13 26h62" {...shine} strokeWidth="2.400" opacity=".4" />
+      <path d="M84 34h20v26H82v10" stroke="#8b999e" strokeWidth="4" fill="none" strokeLinejoin="round" />
+      <path d="M77 68h10v8H77z" fill={m("chrome")} /><path d="M76 75h12l2 30a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill={m("dark")} />
     </>
   ),
   carpenter: (
     <>
-      <path d="M8 84h104v22H8z" fill="#D98A3D" />
-      <path d="M18 95h20M50 92h14M78 97h22" strokeWidth="3" />
-      <path d="M20 26l64 22-6 32-9-4-5 5-8-7-6 5-7-8-6 4-6-9-6 3z" fill="#E9EEFA" />
-      <path d="M32 38l36 13" stroke="#fff" strokeWidth="5" />
-      <path d="M82 42c4-8 12-12 20-8s11 14 7 22-13 15-22 13-12-13-9-20z" fill="#DB1A6B" />
-      <path d="M90 50c2-4 6-5 9-4s4 5 2 9-6 5-9 4-4-5-2-9z" fill="#fff" />
+      <Shade y={110} rx={52} />
+      <path d="M6 88h108v18H6z" fill={m("woodpale")} /><path d="M6 103h108v3H6z" fill="#8a6238" />
+      <path d="M14 94c18-3 30 3 48 0s28 2 44-1M12 99c22 2 40-2 60 0" stroke="#94683a" strokeWidth="1" fill="none" opacity=".7" />
+      <path d={`M14 32L82 42L80 74${teeth(80, 74, 14, 44, 17, -3.4)}z`} fill={m("steel")} /><path d="M20 36l58 9" {...shine} strokeWidth="2" />
+      <path d="M79 38c5-9 15-12 23-7s9 14 6 23-9 22-19 24c-8 1-12-5-11-13z" fill={m("wood")} />
+      <path d="M89 47c3-5 8-6 11-3s3 7 1 12-6 10-10 9-5-12-2-18z" fill="#f3f6f4" /><circle cx="83.500" cy="48" r="1.800" fill="#d9c08a" /><circle cx="83" cy="65" r="1.800" fill="#d9c08a" />
     </>
   ),
   mason: (
     <>
-      <path d="M8 72h104v36H8z" fill="#E4573D" />
-      <path d="M8 90h104M42 72v18M78 72v18M24 90v18M60 90v18M96 90v18" stroke="#FFD9C9" strokeWidth="5" />
-      <path d="M8 72h104v36H8z" />
-      <path d="M20 58c14-6 30-7 52 0l-6 10H26z" fill="#B9C0D6" />
-      <path d="M22 52l42-30 14 30z" fill="#E9EEFA" />
-      <path d="M36 46l24-17" stroke="#fff" strokeWidth="5" />
-      <path d="M68 34c6-6 10-8 14-8" />
-      <path d="M81 20l24-8 5 11-24 10z" fill="#FFCB2E" />
+      <Shade y={110} rx={52} />
+      <path d="M8 74h104v34H8z" fill="#cfc6b8" />
+      {[[8, 74, 32], [43, 74, 32], [78, 74, 34], [8, 92, 14], [25, 92, 32], [60, 92, 32], [95, 92, 17]].map(([x, y, w]) => <path key={`${x}${y}`} d={`M${x} ${y}h${w}v15h${-w}z`} fill={m("brick")} />)}
+      <path d="M10 66c16-7 44-7 72 0v8H10z" fill="#a9a9a2" /><path d="M10 66c16-7 44-7 72 0" stroke="#cbcbc4" strokeWidth="2" fill="none" />
+      <path d="M14 58l46-32 14 30c-20 5-40 5-60 2z" fill={m("steel")} /><path d="M24 53l33-23" {...shine} strokeWidth="2.200" />
+      <path d="M65 38c4-8 8-11 16-13" stroke="#77858a" strokeWidth="4" fill="none" /><path d="M79 20l25-8a5 5 0 0 1 4 10l-25 9z" fill={m("wood")} />
     </>
   ),
   ac: (
     <>
-      <path d="M10 22h100v40a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#fff" />
-      <path d="M22 54h76" />
-      <path d="M22 34h30" stroke="#C9D2EA" strokeWidth="5" />
-      <circle cx="94" cy="36" r="5" fill="#0B7F46" />
-      <path d="M34 80c-6 8 6 12 0 22M60 80c-6 10 6 14 0 26M86 80c-6 8 6 12 0 22" stroke="#2E9FE6" strokeWidth="6" />
+      <path d="M12 26h96a6 6 0 0 1 6 6v30a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V32a6 6 0 0 1 6-6z" fill="#10231f" opacity=".12" transform="translate(0 4)" />
+      <path d="M12 22h96a6 6 0 0 1 6 6v30a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V28a6 6 0 0 1 6-6z" fill={m("white")} />
+      <path d="M6 50h108" stroke="#c0cbc9" strokeWidth="1.200" /><path d="M16 56h88v4.500H16z" fill="#33413f" /><path d="M16 60.500h88l-3 3.500H19z" fill="#b8c5c3" />
+      <path d="M14 27h50" stroke="#fff" strokeWidth="3" strokeLinecap="round" /><circle cx="103" cy="42" r="2.200" fill="#2a9d77" /><path d="M88 42h9" stroke="#a5b1b5" strokeWidth="2" />
+      <path d="M32 74c-7 9 7 15 0 28M60 74c-7 10 7 18 0 34M88 74c-7 9 7 15 0 28" stroke={m("chill")} strokeWidth="5" fill="none" strokeLinecap="round" />
     </>
   ),
   cleaner: (
     <>
-      <path d="M92 10L74 66" stroke={INK} strokeWidth="11" />
-      <path d="M92 10L74 66" stroke="#D98A3D" strokeWidth="4" />
-      <path d="M62 62l24 7c4 12 4 24-2 38l-40-10c8-9 14-20 18-35z" fill="#FFCB2E" />
-      <path d="M66 74l-8 24M75 77l-4 25" strokeWidth="3" />
-      <path d="M12 58h44l-6 48H18z" fill="#DB1A6B" />
-      <path d="M12 58c4-20 40-20 44 0" />
-      <path d="M22 70l3 24" stroke="#fff" strokeWidth="5" />
-      <circle cx="24" cy="50" r="8" fill="#fff" /><circle cx="40" cy="46" r="10" fill="#fff" />
+      <Shade />
+      <path d="M95.500 8l4 1.200L82 62l-5-1.500z" fill={m("wood")} />
+      <path d="M69 58l20 6-3 9-20-6z" fill={m("dark")} /><path d="M66 66l21 7c4 12 4 22 1 34l-40-9c8-9 14-19 18-32z" fill={m("straw")} />
+      <path d="M69 71l-14 27M75 73l-9 28M80 75l-3 29M85 76l1 30" stroke="#8b6223" strokeWidth="1.200" />
+      <path d="M8 60h46l-5 42a6 6 0 0 1-6 5H19a6 6 0 0 1-6-5z" fill={m("water")} /><ellipse cx="31" cy="60" rx="23" ry="6" fill="#2f7898" /><ellipse cx="31" cy="60.500" rx="19" ry="4.200" fill="#d7ecf2" />
+      <path d="M8 60c2-26 44-26 46 0" stroke="#77858a" strokeWidth="2.400" fill="none" /><path d="M15 70l3 27" {...shine} strokeWidth="2.600" opacity=".45" />
     </>
   ),
-  van: (
-    <>
-      <path d="M44 34h26v22H44zM22 40h24v16H22z" fill="#D98A3D" />
-      <path d="M50 42h14M28 47h10" strokeWidth="3" />
-      <path d="M8 56h68v11H8z" fill="#DB1A6B" />
-      <path d="M76 61h10l12-26h10M86 61l12 27M92 47l6 41" />
-      <path d="M78 42h14" strokeWidth="6" />
-      <circle cx="28" cy="86" r="18" fill="#fff" /><circle cx="98" cy="88" r="16" fill="#fff" />
-      <path d="M28 68v36M10 86h36M15 73l26 26M41 73L15 99M98 72v32M82 88h32" strokeWidth="2.5" />
-      <circle cx="28" cy="86" r="4" fill="#FFCB2E" /><circle cx="98" cy="88" r="4" fill="#FFCB2E" />
-    </>
-  ),
-  loader: (
-    <>
-      <path d="M10 60h48v46H10z" fill="#E9A65A" /><path d="M58 52h52v54H58z" fill="#D98A3D" />
-      <path d="M30 14h50v46H30z" fill="#F3BD78" />
-      <path d="M50 14h10v16H50zM29 60h10v14H29zM79 52h10v16H79z" fill="#fff" />
-      <path d="M40 48h14M20 94h12M70 94h14" strokeWidth="3" />
-    </>
-  ),
+  van: <><Shade y={106} rx={54} /><CycleVan /></>,
+  loader: <><Shade y={108} rx={52} /><Box x={8} y={64} w={42} h={42} /><Box x={56} y={58} w={48} h={48} /><Box x={26} y={26} w={42} h={32} /></>,
   appliance: (
     <>
-      <path d="M32 8h56a6 6 0 0 1 6 6v88a6 6 0 0 1-6 6H32a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="#E9EEFA" />
-      <path d="M26 44h68M36 108v5M84 108v5" />
-      <path d="M38 22v12M38 56v22" strokeWidth="6" />
-      <path d="M84 18v16M84 54v36" stroke="#fff" strokeWidth="5" />
-      <path d="M60 58v26M49 64l22 14M71 64L49 78" stroke="#2E9FE6" strokeWidth="5" />
+      <Shade y={112} rx={40} />
+      <path d="M32 8h56a5 5 0 0 1 5 5v96H27V13a5 5 0 0 1 5-5z" fill={m("fridge")} /><path d="M27 44h66" stroke="#6f7e83" strokeWidth="1.600" /><path d="M27 45.500h66" stroke="#fff" strokeWidth="1" />
+      <path d="M35 20h3.500v17H35zM35 52h3.500v28H35z" fill="#5d6c71" /><path d="M66 18h16v9H66z" fill="#223034" /><path d="M69 22.500h10" stroke="#8fd3e6" strokeWidth="1.600" />
+      <path d="M32 109h8v4h-8zM80 109h8v4h-8z" fill="#26323a" />
     </>
   ),
   welder: (
     <>
-      <path d="M28 14h48c10 0 14 8 14 18v28c0 20-14 34-38 34S14 80 14 60V32c0-10 4-18 14-18z" fill="#4A4E8A" />
-      <path d="M26 34h52v20H26z" fill="#0F7A5A" />
-      <path d="M34 40h14" stroke="#9FF0D0" strokeWidth="5" />
-      <path d="M40 72h24M44 81h16" />
-      <path d="M94 68l4 12 12-4-7 10 11 7-13 1 2 13-9-9-9 9 2-13-13-1 11-7-7-10 12 4z" fill="#FFCB2E" />
+      <path d="M26 12h44c12 0 17 9 17 20v28c0 22-15 38-39 38S9 82 9 60V32c0-11 5-20 17-20z" fill={m("dark")} />
+      <path d="M22 30h52a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V34a4 4 0 0 1 4-4z" fill="#0e1618" /><path d="M24 34h48v20H24z" fill="#0f5a49" /><path d="M24 34h22L32 54h-8z" fill="#5fb39b" opacity=".55" />
+      <path d="M36 72h24M39 78h18M42 84h12" stroke="#0e1618" strokeWidth="2.400" strokeLinecap="round" /><path d="M17 26c2-6 6-9 12-9h16" {...shine} strokeWidth="2" opacity=".35" />
+      <circle cx="94" cy="88" r="25" fill={m("glow")} /><circle cx="94" cy="88" r="5" fill="#fffbe9" />
+      <path d="M94 70v9M94 97v10M76 88h9M103 88h9M82 76l6 6M100 94l7 7M106 76l-6 6M88 94l-6 7" stroke="#f0a63a" strokeWidth="2" strokeLinecap="round" />
     </>
   ),
   mechanic: (
     <>
-      <circle cx="46" cy="70" r="38" fill="#4A4E8A" />
-      <circle cx="46" cy="70" r="21" fill="#E9EEFA" />
-      <path d="M46 49v42M25 70h42M31 55l30 30M61 55L31 85" strokeWidth="3" />
-      <circle cx="46" cy="70" r="6" fill="#FFCB2E" />
-      <path d="M58 82l30-38c-5-10-1-22 12-27l-5 14 9 8 12-7c1 14-9 22-20 20L68 90c-3 4-8 4-11 1s-2-6 1-9z" fill="#B9C0D6" />
+      <Shade y={110} rx={42} />
+      <circle cx="50" cy="66" r="43" fill={m("tyre")} /><circle cx="50" cy="66" r="27" fill={m("steel")} /><circle cx="50" cy="66" r="23" fill="#5b6a6f" />
+      {[0, 72, 144, 216, 288].map((a) => <path key={a} d="M46 62l1-19h6l1 19z" fill={m("steel")} transform={`rotate(${a} 50 66)`} />)}
+      <circle cx="50" cy="66" r="7" fill={m("chrome")} />
+      <path d="M62 86l31-46c-5-9-2-20 9-25l-3 14 8 6 11-7c2 13-7 22-18 21L70 92a5.500 5.500 0 0 1-8-6z" fill={m("chrome")} />
     </>
   ),
 };
 
+/** One drawing per trade, all lit from the same side. */
 export function Thing({ id, size, className }: { id: TradeId; size?: number; className?: string }) {
-  return (
-    <svg viewBox="0 0 120 120" width={size} height={size} className={className} aria-hidden="true"
-      fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-      {ART[id]}
-    </svg>
-  );
+  return <svg viewBox="0 0 120 120" width={size} height={size} className={className} aria-hidden="true">{ART[id]}</svg>;
 }

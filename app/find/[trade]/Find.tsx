@@ -7,22 +7,22 @@ import { findWorkers, type Worker } from "@/lib/people";
 import { setArea, useStore } from "@/lib/store";
 import { bn, taka } from "@/lib/words";
 import { AreaPicker } from "@/components/Forms";
-import { Face, Icon } from "@/components/Icons";
+import { Icon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
 import { Thing } from "@/components/Thing";
 import { Speak } from "@/components/Voice";
 
-function Person({ w, color, best }: { w: Worker; color: string; best?: boolean }) {
+function Person({ w, best }: { w: Worker; best?: boolean }) {
   return (
     <li className={best ? "person best" : "person"}>
-      <div className="person-face" style={{ background: color }}><Portrait look={w.look} /></div>
+      <div className="person-face"><Portrait look={w.look} /></div>
       <div className="person-words">
         {best && <p className="crown">সবচেয়ে বেশি মানুষ খুশি</p>}
         <h2>{w.name}</h2>
-        <p className="happy"><Face mood={3} size={26} /><span><b>{bn(w.happy)} জন</b> খুশি</span></p>
+        <p className="happy"><Icon name="up" size={22} /><span><b>{bn(w.happy)} জন</b> খুশি</span></p>
         <p className="fee"><b>{taka(w.fee)}</b> আসার খরচ</p>
       </div>
-      <Link className="btn rani" href={`/hire/${w.trade}?w=${w.id}`} aria-label={`${w.name}কে ডাকুন`}>ডাকুন</Link>
+      <Link className="btn main" href={`/hire/${w.trade}?w=${w.id}`} aria-label={`${w.name}কে ডাকুন`}>ডাকুন</Link>
     </li>
   );
 }
@@ -52,7 +52,7 @@ export function Find({ trade }: { trade: Trade }) {
           <p>{area.bn} এলাকায় এখন <b>{bn(list.length)} জন</b> আসতে পারবেন।</p>
           <Speak text={`${area.bn} এলাকায় ${list.length} জন ${trade.bn} আছেন। যাকে পছন্দ, তার ছবির পাশে ডাকুন লেখা বোতামে চাপ দিন।`} />
         </div>
-        <ul className="people">{list.map((w, i) => <Person key={w.id} w={w} color={trade.color} best={i === 0} />)}</ul>
+        <ul className="people">{list.map((w, i) => <Person key={w.id} w={w} best={i === 0} />)}</ul>
         <Link className="anyone" href={`/hire/${trade.id}`}>
           <Icon name="people" size={40} /><span><b>কাকে ডাকবেন বুঝতে পারছেন না?</b>সবাইকে জানান, যে আগে পারবেন তিনি আসবেন।</span>
         </Link>

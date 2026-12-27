@@ -42,7 +42,7 @@ export function Join() {
 
   if (at === 1) return (
     <Ask {...frame} title="আপনি কী কাজ পারেন?" foot={
-      <button type="button" className="btn rani" disabled={!trades.length} onClick={() => { if (!s.worker) setFee(tradeById(trades[0])!.fee); next(); }}>
+      <button type="button" className="btn main" disabled={!trades.length} onClick={() => { if (!s.worker) setFee(tradeById(trades[0])!.fee); next(); }}>
         {trades.length ? `${bn(trades.length)}টা কাজ বেছেছেন, এরপর` : "ছবিতে চাপ দিয়ে বাছুন"}</button>}>
       <p className="soft center">তিনটা পর্যন্ত বাছতে পারবেন।</p>
       <ul className="trades pickable">
@@ -57,7 +57,7 @@ export function Join() {
     <Ask {...frame} title="কোন এলাকায় কাজ করবেন?"><AreaPicker value={area} onPick={(id) => { setArea(id); next(); }} /></Ask>
   );
   if (at === 3) return (
-    <Ask {...frame} title="কাজ দেখতে যেতে কত নেবেন?" foot={<button type="button" className="btn rani" onClick={next}>এই দাম ঠিক আছে</button>}>
+    <Ask {...frame} title="কাজ দেখতে যেতে কত নেবেন?" foot={<button type="button" className="btn main" onClick={next}>এই দাম ঠিক আছে</button>}>
       <div className="stepper">
         <button type="button" onClick={() => setFee((f) => Math.max(50, f - 50))} aria-label="৫০ টাকা কমান">−</button>
         <output>{bn(fee)}<small>টাকা</small></output>
@@ -68,14 +68,14 @@ export function Join() {
     </Ask>
   );
   if (at === 4) return (
-    <Ask {...frame} title="আপনার নাম কী?" foot={<button type="button" className="btn rani" disabled={name.trim().length < 2} onClick={next}>এরপর</button>}>
+    <Ask {...frame} title="আপনার নাম কী?" foot={<button type="button" className="btn main" disabled={name.trim().length < 2} onClick={next}>এরপর</button>}>
       <TalkBox label="নাম" value={name} onChange={setName} autoComplete="name" />
     </Ask>
   );
   if (at === 5) {
     const go = () => { if (signedIn) { signIn(name, s.phone!); becomeWorker({ trades, area, fee, photo, look }); router.replace("/work"); } else next(); };
     return (
-      <Ask {...frame} title="ক্রেতারা আপনাকে এভাবে দেখবেন" foot={<button type="button" className="btn rani" onClick={go}>সুন্দর, এরপর</button>}>
+      <Ask {...frame} title="ক্রেতারা আপনাকে এভাবে দেখবেন" foot={<button type="button" className="btn main" onClick={go}>সুন্দর, এরপর</button>}>
         <div className="mycard" style={{ background: tradeById(trades[0])!.color }}>
           <Portrait look={look} photo={photo} />
           <div><b>{name}</b><span>{trades.map((t) => tradeById(t)!.bn).join(", ")}</span><span>{areaById(area)?.bn}, {taka(fee)}</span></div>

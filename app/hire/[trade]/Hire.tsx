@@ -8,7 +8,7 @@ import { makeJob, signIn, useStore, type Day } from "@/lib/store";
 import { bn, DAY, firstName, taka } from "@/lib/words";
 import { Ask } from "@/components/Shell";
 import { AreaPicker, PhoneCheck, PhotoButton, TalkBox } from "@/components/Forms";
-import { DayArt, Icon } from "@/components/Icons";
+import { Icon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
 import { Thing } from "@/components/Thing";
 import { Recorder, Speak } from "@/components/Voice";
@@ -48,14 +48,14 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
     <Ask {...frame} title="কখন আসবে?" art={worker ? <Portrait look={worker.look} className="ask-face" /> : <Thing id={trade.id} size={84} />}>
       <div className="choices three">
         {(["now", "today", "tomorrow"] as Day[]).map((d) => (
-          <button type="button" key={d} className={`choice day-${d}`} onClick={() => { setDay(d); next(); }}><DayArt day={d} />{DAY[d]}</button>
+          <button type="button" key={d} className={`choice day-${d}`} onClick={() => { setDay(d); next(); }}><span><Icon name={d} size={34} /></span>{DAY[d]}</button>
         ))}
       </div>
     </Ask>
   );
 
   if (step === "tell") return (
-    <Ask {...frame} title="সমস্যাটা কী?" foot={<button type="button" className="btn rani" onClick={next}>{voice || photo || note.trim() ? "এরপর" : "এসে দেখলেই হবে"}</button>}>
+    <Ask {...frame} title="সমস্যাটা কী?" foot={<button type="button" className="btn main" onClick={next}>{voice || photo || note.trim() ? "এরপর" : "এসে দেখলেই হবে"}</button>}>
       <Recorder value={voice} onChange={setVoice} />
       {photo
         ? <div className="shot"><img src={photo} alt="আপনার তোলা ছবি" /><button type="button" className="round" onClick={() => setPhoto(null)} aria-label="ছবি বাদ দিন"><Icon name="close" /></button></div>
@@ -65,7 +65,7 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
   );
 
   if (step === "where") return (
-    <Ask {...frame} title="কোন বাসায় আসবে?" foot={!picking && <button type="button" className="btn rani" disabled={address.trim().length < 3} onClick={next}>এরপর</button>}>
+    <Ask {...frame} title="কোন বাসায় আসবে?" foot={!picking && <button type="button" className="btn main" disabled={address.trim().length < 3} onClick={next}>এরপর</button>}>
       {picking
         ? <AreaPicker value={area} onPick={(id) => { setAreaHere(id); setPicking(false); }} />
         : <>
@@ -95,7 +95,7 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
   const send = () => router.replace(`/job/${makeJob({ trade: trade.id, area, address: address.trim(), day, note: note.trim(), voice, photo, askedId: worker?.id ?? null })}`);
   const aloud = `${who}, ${DAY[day]} আসবেন। ঠিকানা ${areaById(area)?.bn}, ${address}। আসার খরচ ${price}। ঠিক থাকলে নিচের বোতামে চাপ দিন।`;
   return (
-    <Ask {...frame} title="সব ঠিক আছে?" foot={<button type="button" className="btn rani" onClick={send}>হ্যাঁ, {worker ? `${who}কে` : ""} ডাকুন</button>}>
+    <Ask {...frame} title="সব ঠিক আছে?" foot={<button type="button" className="btn main" onClick={send}>হ্যাঁ, {worker ? `${who}কে` : ""} ডাকুন</button>}>
       <div className="ticket" style={{ "--c": trade.color } as React.CSSProperties}>
         <div className="ticket-top">
           {worker ? <Portrait look={worker.look} /> : <Thing id={trade.id} />}

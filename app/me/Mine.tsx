@@ -21,7 +21,7 @@ export function Mine() {
   if (!s.jobs.length) return (
     <section className="page narrow empty">
       <div className="empty-art"><Thing id="plumber" size={96} /><Thing id="electrician" size={120} /><Thing id="carpenter" size={96} /></div>
-      <h1>এখনো কাউকে ডাকেননি</h1><p>বাসায় কিছু নষ্ট হলে ছবিতে চাপ দিন।</p><Link className="btn rani" href="/">কাজের লোক খুঁজুন</Link>
+      <h1>এখনো কাউকে ডাকেননি</h1><p>বাসায় কিছু নষ্ট হলে ছবিতে চাপ দিন।</p><Link className="btn main" href="/">কাজের লোক খুঁজুন</Link>
     </section>
   );
   return (
