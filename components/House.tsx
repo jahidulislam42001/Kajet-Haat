@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { tradeById, type TradeId } from "@/lib/trades";
 import { m } from "./ArtDefs";
-import { CycleVan } from "./Thing";
+import { CycleVan, Rickshaw } from "./Thing";
 
 /** Where each broken thing is, as a share of the drawing (640 x 860). */
 const SPOTS: { id: TradeId; x: number; y: number; w: number; h: number }[] = [
@@ -15,7 +15,7 @@ const SPOTS: { id: TradeId; x: number; y: number; w: number; h: number }[] = [
   { id: "electrician", x: 328, y: 362, w: 278, h: 188 },
   { id: "cleaner", x: 34, y: 566, w: 278, h: 188 },
   { id: "carpenter", x: 328, y: 566, w: 278, h: 188 },
-  { id: "van", x: 130, y: 770, w: 476, h: 84 },
+  { id: "van", x: 14, y: 770, w: 612, h: 84 },
 ];
 
 type RoomLook = { wall: string; left: string; right: string; floor: string; ceil: string };
@@ -54,6 +54,19 @@ const plant = (x: number, y: number, k = 1) => (
   </g>
 );
 
+const CeilingFan = ({ x }: { x: number }) => (
+  <g transform={`translate(${x} 5)`}>
+    <path d="M-1 0h2v9h-2z" fill="#5d6c71" /><path d="M-4 9l-34-1.500c-3 2-3 4 0 5L-4 14zM4 9l34-1.500c3 2 3 4 0 5L4 14zM-2 13l9 6 6-1-8-6z" fill="#efeae0" /><path d="M-4 13l-34-.5M4 13l34-.5" stroke="#a79f90" strokeWidth="1" /><ellipse cx="0" cy="11.500" rx="7" ry="4" fill="#cfc8ba" />
+  </g>
+);
+/** Palm-leaf hand fan with a cloth edge. */
+const HandFan = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(14)`}>
+    <path d="M-1.500 10h3v22h-3z" fill={m("wood")} /><circle r="14" fill="#a8321f" /><circle r="11.500" fill={m("straw")} />
+    <path d="M0 11L-9-7M0 11L-5-10M0 11V-11M0 11L5-10M0 11L9-7" stroke="#8b6223" strokeWidth=".9" /><circle r="6.500" fill="none" stroke="#a8321f" strokeWidth="1.300" strokeDasharray="2 1.200" />
+  </g>
+);
+
 const LOOK = {
   bed: { wall: "#c3d0ce", left: "#a9b9b7", right: "#b1c0be", floor: "#7e6048", ceil: "#dfe6e3" },
   living: { wall: "#c9b195", left: "#ad9579", right: "#b69e82", floor: "#6e5442", ceil: "#e6dccd" },
@@ -84,10 +97,14 @@ export function House() {
     <div className="house" data-fixed={fixed ?? undefined}>
       <svg viewBox="0 0 640 860" aria-hidden="true">
         <clipPath id="m-room"><path d="M0 0h278v188H0z" /></clipPath>
-        {/* roof: solar panel, water tank, plants */}
-        <path d="M322 138l12-46h74l12 46z" fill="#1c3346" /><path d="M329 115h84M347 92l-7 46M371 92v46M395 92l7 46" stroke="#6f8ea3" strokeWidth="1.300" />
+        {/* the red sun goes down behind the roof, with a gamcha and a lungi drying on the line */}
+        <circle cx="374" cy="106" r="118" fill={m("glow")} opacity=".45" /><circle cx="374" cy="106" r="62" fill={m("sun")} />
+        <path d="M292 50q80 24 172 14" stroke="#d6dfe0" strokeWidth="1.300" fill="none" opacity=".8" />
+        <path d="M302 53l30 7-1 33c-9 2-19-6-30-6z" fill={m("gamcha")} /><path d="M322 58l10 2-1 33-10-2z" fill="#3d100b" opacity=".25" />
+        <path d="M416 66l32-1 1 34c-10-3-21 3-32 1z" fill="#2c6170" /><path d="M416 74h33M416 83h33M417 92h32M424 66v34M433 66v32M442 65v32" stroke="#a9cbd2" strokeWidth="1.100" opacity=".55" />
+        {/* roof: water tank, plants */}
         <path d="M452 126h96v14h-96z" fill="#7f7a70" /><path d="M456 74c0-20 88-20 88 0v52h-88z" fill={m("tank")} /><path d="M456 88h88M456 102h88M456 115h88" stroke="#0a1011" strokeWidth="1.600" /><path d="M488 56h24v5h-24z" fill="#10181a" />
-        <path d="M560 140v-34h14v34" stroke="#8a857a" strokeWidth="3" fill="none" />{plant(592, 140, 0.8)}{plant(432, 140, 0.6)}
+        <path d="M560 140v-34h14v34" stroke="#8a857a" strokeWidth="3" fill="none" />{plant(592, 140, 0.8)}{plant(434, 140, 0.7)}{plant(312, 140, 0.8)}
 
         {/* stair room on the roof: the mason's job */}
         <g className="room-mason">
@@ -108,7 +125,7 @@ export function House() {
           <g className="broken"><path d="M78 62h7v58h-7zM104 62h10v44h-10zM124 62h5v66h-5z" fill={m("streak")} /></g>
           <path d="M40 34h104v32H40z" fill="#10231f" opacity=".14" /><path d="M42 30h100a4 4 0 0 1 4 4v22a7 7 0 0 1-7 7H45a7 7 0 0 1-7-7V34a4 4 0 0 1 4-4z" fill={m("white")} /><path d="M46 53h92v4H46z" fill="#33413f" /><circle className="lamp" cx="136" cy="44" r="2" fill="#d3493a" />
           <path d="M126 128h122v20H126z" fill={m("white")} /><path d="M246 98h8v64h-8z" fill={m("wood")} /><path d="M122 146h126v11H122z" fill={m("wood")} /><path d="M126 157h6v10h-6zM240 157h6v10h-6z" fill="#5f3f24" />
-          <path d="M122 124c24-5 52-5 78 0v24h-78z" fill={m("green")} /><path d="M190 123l10 1v24h-10z" fill="#0b4f41" /><path d="M208 118h32a6 6 0 0 1 0 12h-32a6 6 0 0 1 0-12z" fill="#fff" />
+          <path d="M122 124c24-5 52-5 78 0v24h-78z" fill={m("kantha")} /><path d="M122 141h78v7h-78zM194 123l6 1v24h-6z" fill="#a8321f" /><path d="M122 144.500h78" stroke="#f3dfb8" strokeWidth="1.200" strokeDasharray="3 2" /><path d="M122 124c24-5 52-5 78 0v3c-26-5-54-5-78 0z" fill="#fff" opacity=".5" /><path d="M208 118h32a6 6 0 0 1 0 12h-32a6 6 0 0 1 0-12z" fill="#fff" />
           <path d="M40 140h40v4H40zM44 144h4v26h-4zM72 144h4v26h-4z" fill={m("wood")} /><path d="M56 118h10l6 14H50z" fill="#ffe7b4" /><path d="M59.500 132h3v8h-3z" fill="#5f3f24" />
           <g className="broken"><path className="drip" d="M92 66c3 5 5 7 5 9.500a5 5 0 0 1-10 0c0-2.500 2-4.500 5-9.500z" fill={m("water")} /><path className="drip late" d="M118 66c3 5 5 7 5 9.500a5 5 0 0 1-10 0c0-2.500 2-4.500 5-9.500z" fill={m("water")} /><ellipse cx="100" cy="172" rx="26" ry="5" fill="#b9d6de" opacity=".7" /></g>
           <g className="mended"><path d="M62 66c-5 9 5 14 0 26M92 66c-5 10 5 16 0 32M122 66c-5 9 5 14 0 26" stroke={m("chill")} strokeWidth="4" fill="none" strokeLinecap="round" /></g>
@@ -127,8 +144,9 @@ export function House() {
           </g>
           <path d="M192 74h22l8 26h-38z" fill="#ffe7b4" /><path d="M202 100h2.500v62H202z" fill="#40372d" /><path d="M192 161h22v3h-22z" fill="#40372d" />
           <path d="M44 106a8 8 0 0 1 8-8h108a8 8 0 0 1 8 8v36H44z" fill={m("dark")} /><path d="M50 124h54v14H50zM107 124h54v14h-54z" fill="#4d6068" /><path d="M36 118a7 7 0 0 1 14 0v34H36zM162 118a7 7 0 0 1 14 0v34h-14z" fill="#35454b" /><path d="M42 138h128v16H42z" fill="#2a383d" /><path d="M46 154h6v7h-6zM160 154h6v7h-6z" fill="#5f3f24" />
-          <path d="M60 108l20-3 4 19-20 3z" fill="#c99242" />
+          <path d="M58 107l22-3 4 20-22 3z" fill={m("kantha")} /><path d="M58 107l22-3 .5 2.500-22 3zM61.500 124.500l22-3 .5 2.500-22 3z" fill="#a8321f" />
           {plant(238, 168, 0.95)}
+          <CeilingFan x={206} />
         </Room>
 
         {/* bathroom: the tap leaks */}
@@ -144,7 +162,7 @@ export function House() {
             <path d="M150 99c5 1 7 5 7 12 0 20-2 34 4 54h-9c-4-20-2-36-3-52z" fill={m("water")} opacity=".85" />
             <ellipse cx="152" cy="170" rx="74" ry="11" fill={m("water")} opacity=".85" /><path d="M96 168c22-6 60-7 92-2" stroke="#e6f3f7" strokeWidth="1.800" fill="none" opacity=".9" />
           </g>
-          <path d="M34 128h26v20H34zM38 118h8v10h-8zM49 114h7v14h-7z" fill="#8a6b4e" />
+          <path d="M32 133h32l-4 31a3 3 0 0 1-3 3H39a3 3 0 0 1-3-3z" fill={m("red")} /><ellipse cx="48" cy="133" rx="16" ry="4" fill="#6b1d12" /><ellipse cx="48" cy="133.500" rx="13" ry="2.800" fill="#a9d0de" /><path d="M32 133c1-19 31-19 32 0" stroke="#8b999e" strokeWidth="1.600" fill="none" /><path d="M50 121h14l-1.500 13h-11z" fill="#2a8069" /><path d="M64 123c6 0 6 8-1 8" stroke="#2a8069" strokeWidth="2" fill="none" />
         </Room>
 
         {/* study: the light is out */}
@@ -166,6 +184,8 @@ export function House() {
           <path d="M116 104h136v50H116z" fill="#365d54" /><path d="M161 106v46M206 106v46" stroke="#23433c" strokeWidth="1.600" /><path d="M134 112h10v2.500h-10zM178 112h10v2.500h-10zM224 112h10v2.500h-10z" fill="#e2bd72" /><path d="M112 98h140v7H112z" fill={m("slab")} />
           <path d="M202 93h44v5h-44z" fill="#26323a" /><path d="M208 78h30v15h-30z" fill={m("steel")} /><path d="M206 76h34v3h-34zM220 72h6v4h-6z" fill="#5d6c71" />
           <Pendant x={78} drop={20} />
+          <path d="M124 4l-10 40c3 8 17 8 20 0L124 4M124 4v46M117 34h14" stroke="#b98a4a" strokeWidth="1.700" fill="none" /><path d="M124 34c9 0 13 5 13 10s-5 11-13 11-13-6-13-11 4-10 13-10z" fill={m("clay")} /><path d="M117 32h14l-2 4h-10z" fill="#8a4630" /><path d="M112 47c3 9 21 9 24 0" stroke="#d9b06c" strokeWidth="1.600" fill="none" /><path d="M124 55v7" stroke="#b98a4a" strokeWidth="3" strokeDasharray="1.500 1" />
+          <path d="M224 141h16l-3 6c11 3 14 10 14 16 0 9-7 14-19 14s-19-5-19-14c0-6 3-13 14-16z" fill={m("clay")} /><ellipse cx="232" cy="141" rx="9" ry="2.600" fill="#5f2f1f" /><path d="M216 157c9 4 23 4 32 0" stroke="#e3b391" strokeWidth="1.500" strokeDasharray="2.500 2" fill="none" /><path d="M219 158c1-4 3-6 6-8" stroke="#fff" strokeWidth="2" opacity=".35" fill="none" strokeLinecap="round" />
           <g className="broken">
             <path d="M126 95h26v3h-26zM129 91h22v3h-22zM125 87h25v3h-25zM130 83h20v3h-20z" fill="#f4f6f5" /><path d="M126 94.500h26M129 90.500h22M125 86.500h25" stroke="#96876b" strokeWidth="1" /><path d="M160 88l10-3 3 12h-12z" fill="#a5b1b5" />
             <path d="M126 105c3 10-2 18 2 27 2-9 5-17 1-27zM150 105c2 6 0 12 2 18 3-6 2-12 1-18z" fill="#8a7040" opacity=".75" />
@@ -178,10 +198,11 @@ export function House() {
 
         {/* dining room: the chair is broken */}
         <Room x={328} y={566} look={LOOK.dining} lamp={186} name="carpenter">
-          <path d="M44 30h66v44H44z" fill="#5f3f24" /><path d="M48 34h58v36H48z" fill="#e9ede8" /><path d="M54 40h46v24H54z" fill="#9fb7ae" /><path d="M54 64l14-14 10 8 8-10 14 16z" fill="#456f62" />
+          <path d="M44 30h66v44H44z" fill="#5f3f24" /><path d="M48 34h58v36H48z" fill="#e9ede8" /><path d="M52 38h50v28H52z" fill="#edc98e" /><circle cx="63" cy="48" r="4.500" fill="#cf3b2a" /><path d="M52 54c8-3 14-1 20-2s18-2 30 1v4H52z" fill="#55796b" /><path d="M52 56h50v10H52z" fill="#5f9099" /><path d="M56 61h9M88 63h11M57 64h6" stroke="#cfe3e2" strokeWidth=".9" /><path d="M66 57c6 5 20 5 28-2l-4 7H71z" fill="#2b2420" /><path d="M80 57V41c10 2 13 9 10 15z" fill="#a8321f" /><path d="M80 40v18" stroke="#2b2420" strokeWidth="1.200" />
           <path d="M136 108h106v7H136z" fill={m("wood")} /><path d="M144 115h6l-2 50h-4zM228 115h6v50h-4z" fill="#5f3f24" />
           <path d="M172 100h34c0 6-6 8-17 8s-17-2-17-8z" fill="#f4f6f5" /><circle cx="182" cy="97" r="5" fill="#c98a2c" /><circle cx="191" cy="95" r="6" fill="#a9493a" /><circle cx="199" cy="98" r="4.500" fill="#6f8f4a" /><path d="M216 96h9l-1 12h-7z" fill="#dff0f3" opacity=".85" />
           <Pendant x={189} drop={30} />
+          <HandFan x={232} y={54} />
           <g className="broken">
             <g transform="rotate(-17 86 164)"><path d="M46 78h5v84h-5zM84 78h5v52h-5z" fill={m("wood")} /><path d="M51 84h33v6H51zM51 97h33v6H51zM51 110h33v5H51z" fill="#a8764a" /><path d="M44 126h56v7H44z" fill={m("woodpale")} /><path d="M92 133h5v13l-2-3-1 5-2-4z" fill="#875a34" /></g>
             <g transform="rotate(8 116 170)"><path d="M102 168h34v5h-34l-4-1 3-2-4-1z" fill={m("wood")} /></g>
@@ -193,9 +214,8 @@ export function House() {
         <path d="M20 158h14v600H20zM606 158h14v600h-14zM312 158h16v600h-16z" fill="#c4bdb0" /><path d="M31 158h3v600h-3zM325 158h3v600h-3zM617 158h3v600h-3z" fill="#10231f" opacity=".18" />
         <path d="M20 346h600v16H20zM20 550h600v16H20zM20 754h600v10H20z" fill={m("slab")} /><path d="M20 360h600v3H20zM20 564h600v3H20z" fill="#10231f" opacity=".25" />
 
-        {/* street */}
-        <path d="M0 762h640v14H0z" fill="#6e7672" /><path d="M0 774h640v3H0z" fill="#3f4745" /><path d="M0 777h640v83H0z" fill="#1f2a2d" />
-        <path d="M24 846h52M116 846h52M208 846h52M300 846h52M576 846h52" stroke="#d6dfe0" strokeWidth="3" opacity=".45" />
+        {/* The street and its alpona are in globals.css, because they run on past the picture. */}
+        <ellipse cx="78" cy="842" rx="66" ry="6" fill="#000" opacity=".4" /><g transform="translate(10 747) scale(1.080 1.050)"><Rickshaw /></g>
         <g className="van-art"><ellipse cx="478" cy="842" rx="78" ry="6" fill="#000" opacity=".35" /><g transform="translate(404 744) scale(1.140 .940)"><CycleVan /></g></g>
       </svg>
 
@@ -212,18 +232,60 @@ export function House() {
   );
 }
 
-/** The city behind the house: plain shapes with a few lit windows. */
+/** An areca or coconut palm, `h` tall from the ground up. */
+const Palm = ({ x, h, lean = 0 }: { x: number; h: number; lean?: number }) => (
+  <g transform={`translate(${x} 220)`} stroke="#0d2c34" fill="none" strokeLinecap="round">
+    <path d={`M0 0Q${lean * 0.2} ${-h * 0.6} ${lean} ${-h}`} strokeWidth="4" />
+    <g transform={`translate(${lean} ${-h})`} strokeWidth="4.500"><path d="M0 0C-8-14-22-14-32-4M0 0C-12-6-24 2-29 14M0 0C-6 2-14 10-15 22M0 0C-3-14-10-22-20-23M0 0C8-14 22-14 32-4M0 0c12-6 24 2 29 14M0 0c6 2 14 10 15 22M0 0C3-14 10-22 20-23" /></g>
+  </g>
+);
+const A = "#0f323b";
+const B = "#123a43";
+const lit = { fill: "#e8b563", opacity: 0.6 };
+/** A block of flats with a water tank on top. */
+const Flats = ({ x, w, h, i }: { x: number; w: number; h: number; i: number }) => (
+  <g transform={`translate(${x} ${220 - h})`}>
+    <path d={`M0 0h${w}v${h}H0z`} fill={i % 2 ? A : B} /><path d={i % 3 ? "M8-10h14v10H8z" : `M${w - 24}-8c0-5 16-5 16 0v8h-16z`} fill={i % 2 ? A : B} />
+    {Array.from({ length: Math.floor((h - 20) / 24) }, (_, r) => ((i * 5 + r * 3) % 4 < 2 ? <path key={r} d={`M${8 + ((i + r) % 3) * 13} ${14 + r * 24}h7v10h-7z`} {...lit} /> : null))}
+  </g>
+);
+
+/**
+ * Dhaka behind the house: the Parliament, a mosque, Ahsan Manzil and Kamalapur station,
+ * with flats and palms between them.
+ */
 export function Skyline() {
-  const heights = [92, 128, 74, 150, 110, 178, 96, 138, 84, 160, 120, 190, 104, 146, 80, 170, 116, 134, 90, 156, 108, 182, 98, 126];
   return (
     <svg className="skyline" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      {heights.map((h, i) => (
-        <g key={i} transform={`translate(${i * 60} ${220 - h})`}>
-          <path d={`M0 0h${i % 3 ? 58 : 48}v${h}H0z`} fill={i % 2 ? "#123a43" : "#0f323b"} />
-          {i % 4 === 1 && <path d="M12-10h16v10H12z" fill="#0f323b" />}{i % 5 === 2 && <path d="M36-20v20" stroke="#0f323b" strokeWidth="2" />}
-          {Array.from({ length: Math.floor(h / 26) }, (_, r) => ((i * 7 + r * 5) % 4 === 0 ? <path key={r} d={`M${8 + ((i + r) % 3) * 14} ${14 + r * 24}h7v10h-7z`} fill="#e8b563" opacity=".55" /> : null))}
-        </g>
-      ))}
+      {[[0, 52, 118], [58, 46, 86], [300, 50, 132], [352, 44, 96], [398, 40, 140], [676, 46, 120], [724, 40, 84], [950, 50, 128], [1002, 44, 98], [1050, 52, 146], [1104, 44, 104], [1390, 50, 124]].map(([x, w, h], i) => <Flats key={x} x={x} w={w} h={h} i={i} />)}
+
+      {/* National Parliament */}
+      <g transform="translate(112 104)" fill={B}>
+        <path d="M0 116V44h26V26h34V10h26V0h22v10h26v16h34v18h26v72z" />
+        <g {...lit}><circle cx="43" cy="56" r="11" /><circle cx="151" cy="56" r="11" /><path d="M86 34h22v44H86zM13 90l10-18 10 18zM161 90l10-18 10 18zM70 30h5v52h-5zM119 30h5v52h-5z" /></g>
+        <path d="M0 98h194" stroke="#0c2d35" strokeWidth="2" />
+      </g>
+
+      {/* Ahsan Manzil */}
+      <g transform="translate(446 88)" fill={A}>
+        <path d="M0 132V74h70V52h16v-8h48v8h16v22h70v58z" /><path d="M84 44V32h52v12zM86 32C86 8 104 6 110-10c6 16 24 18 24 42z" /><path d="M109-24h2v16h-2zM0 66h8v8H0zM212 66h8v8h-8zM62 66h8v8h-8zM150 66h8v8h-8z" />
+        <g {...lit}>{[10, 26, 42, 58, 154, 170, 186, 202].map((x) => <path key={x} d={`M${x - 3} 100V88a4.500 4.500 0 0 1 9 0v12z`} />)}<path d="M94 74V62a5 5 0 0 1 10 0v12zM116 74V62a5 5 0 0 1 10 0v12zM100 132v-26a10 10 0 0 1 20 0v26z" /></g>
+      </g>
+
+      {/* A mosque with two minarets */}
+      <g transform="translate(772 74)" fill={B}>
+        <path d="M22 146V84h126v62z" /><path d="M58 84c-4-28 20-30 27-50 7 20 31 22 27 50zM28 84c-2-16 10-18 15-29 5 11 17 13 15 29zM112 84c-2-16 10-18 15-29 5 11 17 13 15 29z" />
+        <path d="M6 146V24h10v122zM154 146V24h10v122zM3 40h16v5H3zM151 40h16v5h-16zM3 78h16v4H3zM151 78h16v4h-16zM4 24c-1-10 5-11 7-20 2 9 8 10 7 20zM152 24c-1-10 5-11 7-20 2 9 8 10 7 20z" /><path d="M84 20h2v16h-2z" /><path d="M88 14a5 5 0 1 1-6-5 4.200 4.200 0 0 0 6 5z" />
+        <g {...lit}><path d="M76 146v-26c0-8 6-9 9-15 3 6 9 7 9 15v26zM38 122v-12a6 6 0 0 1 12 0v12zM120 122v-12a6 6 0 0 1 12 0v12z" /></g>
+      </g>
+
+      {/* Kamalapur station and its umbrella roof */}
+      <g transform="translate(1160 118)" fill={A}>
+        {[0, 44, 88, 132, 176].map((x) => <path key={x} d={`M${x} 26C${x + 8} 8 ${x + 36} 8 ${x + 44} 26v5C${x + 30} 33 ${x + 25} 46 ${x + 25} 66v36h-6V66C${x + 19} 46 ${x + 14} 33 ${x} 31z`} />)}
+        <path d="M10 62h200v40H10z" fill={B} /><path d="M22 74h22v12H22zM66 74h22v12H66zM132 74h22v12h-22zM176 74h22v12h-22z" {...lit} />
+      </g>
+
+      <Palm x={104} h={96} lean={-10} /><Palm x={316} h={74} lean={9} /><Palm x={438} h={88} lean={-8} /><Palm x={690} h={78} lean={10} /><Palm x={756} h={104} lean={-9} /><Palm x={962} h={82} lean={8} /><Palm x={1150} h={98} lean={-10} /><Palm x={1396} h={84} lean={8} />
     </svg>
   );
 }

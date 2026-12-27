@@ -64,7 +64,9 @@ audio { width: 100%; }
 @keyframes listen { 50% { box-shadow: 0 0 0 12px rgb(11 93 75 / 0.2); } }
 
 /* Header */
-.top { background: var(--night); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 12px var(--edge); }
+.top { background: var(--night); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 12px var(--edge) 24px; position: relative; }
+/* A jamdani border, like the edge of a sari, runs under the name on every page. */
+.top::after { content: ""; position: absolute; inset: auto 0 0 0; height: 14px; background: url("/art/jamdani.svg") 50% 0 / 48px 14px repeat-x; }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font-size: 26px; line-height: 1; }
 .brand b { font-weight: 680; padding-top: 5px; }
 .top nav { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-template-columns: 1fr 1.3fr 1fr; background: #fff; color: var(--soft); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
@@ -88,8 +90,9 @@ audio { width: 100%; }
 .ontheway b { flex: 1; }
 .ontheway span { display: inline-flex; align-items: center; gap: 4px; text-decoration: underline; text-underline-offset: 4px; }
 .ontheway span svg { transform: scaleX(-1); }
-.hero { position: relative; background: linear-gradient(#0c2d35, #15434d 52%, #4d6f6b 78%, #c4935d); color: #fff; padding: 22px var(--edge) 0; display: grid; gap: 24px; justify-content: center; overflow: hidden; }
+.hero { --house: min(100vw - 2 * var(--edge), 600px); position: relative; background: linear-gradient(#0c2d35, #15434d 52%, #4d6f6b 78%, #c4935d); color: #fff; padding: 22px var(--edge) 0; display: grid; gap: 24px; justify-content: center; overflow: hidden; }
 .skyline { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 230px; }
+.hero .skyline { bottom: calc(var(--house) * 0.148); height: 200px; }
 .hero-words { position: relative; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .hero-words > p { font-size: 19px; color: #c9dad9; }
 .home-ask { width: 100%; }
@@ -103,10 +106,10 @@ audio { width: 100%; }
 .found { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
 .found a { display: flex; align-items: center; gap: 10px; padding: 4px 18px 4px 10px; border-radius: 12px; color: var(--ink); text-decoration: none; font-weight: 640; }
 
-.house { position: relative; width: min(100%, 600px); margin: 0 auto; }
-.house > svg { position: relative; width: 100%; height: auto; }
-/* The street in the drawing carries on to both edges of the screen. */
-.house::before { content: ""; position: absolute; left: -100vw; right: -100vw; top: 88.600%; bottom: 0; background: linear-gradient(#6e7672 0 12.300%, #3f4745 12.300% 15.400%, #1f2a2d 15.400%); }
+.house { position: relative; width: min(100%, var(--house)); margin: 0 auto; }
+.house > svg { position: relative; width: 100%; height: auto; --frame: #93a5a8; --tyre: #56666a; }
+/* The street runs to both edges of the screen, painted with alpona as it is for Pohela Boishakh. */
+.house::before { content: ""; position: absolute; left: -100vw; right: -100vw; top: 88.600%; bottom: 0; background: url("/art/alpona.svg") 50% 100% / auto 82% repeat-x, linear-gradient(#6e7672 0 12.300%, #3f4745 12.300% 15.400%, #1f2a2d 15.400%); }
 .spot { position: absolute; display: flex; align-items: flex-end; justify-content: center; text-decoration: none; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
 .spot span { display: inline-flex; align-items: center; gap: 7px; background: #fff; color: var(--ink); border-radius: 7px; padding: 2px 10px 1px 8px; margin-bottom: 7px; font-weight: 640; font-size: clamp(14px, 3.8vw, 17px); line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 8px rgb(8 28 33 / 0.35); transition: background 0.12s, color 0.12s; }
 .spot span::before { content: ""; width: 9px; height: 9px; flex: none; border-radius: 50%; background: #d9562f; animation: signal 2.4s ease-in-out infinite; }
@@ -114,7 +117,7 @@ audio { width: 100%; }
 .spot:hover, .spot:focus-visible { box-shadow: inset 0 0 0 3px var(--amber); }
 .spot:hover span, .spot:focus-visible span { background: var(--amber); }
 .at-van { justify-content: flex-start; align-items: center; }
-.at-van span { margin: 0 0 0 10px; }
+.at-van span { margin: 0 0 0 23.500%; }
 .mended, .lit { display: none; }
 .house .drip { animation: drip 1.7s cubic-bezier(0.55, 0, 0.9, 0.5) infinite; }
 .house .drip.late { animation-delay: 0.8s; }
@@ -132,6 +135,8 @@ audio { width: 100%; }
 
 .trades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 20px; }
 .trades a, .trades button { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 10px; border: 0; border-radius: 12px; text-decoration: none; text-align: center; font-weight: 620; font-size: clamp(15px, 4.1vw, 19px); line-height: 1.3; transition: box-shadow 0.12s; }
+/* Running stitch, as on a nakshi kantha. */
+.trades a::after, .trades button::after { content: ""; position: absolute; inset: 5px; border: 1.5px dashed rgb(20 40 44 / 0.2); border-radius: 8px; pointer-events: none; }
 .trades a:hover, .trades button:hover:enabled { box-shadow: inset 0 0 0 2px var(--green); }
 .trades svg { width: 66%; max-width: 104px; height: auto; }
 .trades a span, .trades button span { flex: 1; display: grid; place-items: center; }
@@ -152,7 +157,8 @@ audio { width: 100%; }
 .paid .note { padding-right: 20px; position: absolute; left: 10px; top: 18px; rotate: -5deg; width: 88px; height: 46px; font-size: 19px; }
 .paid > svg { position: absolute; right: 10px; bottom: 12px; width: 54px; }
 
-.crew { background: var(--night); color: #fff; margin-top: 44px; padding: 44px var(--edge); display: grid; gap: 30px; overflow: hidden; }
+/* Gamcha, the working person's cloth, marks the parts of the site that are for workers. */
+.crew { background: url("/art/gamcha.svg") 50% 0 / 20px 20px repeat-x, var(--night); color: #fff; margin-top: 44px; padding: 58px var(--edge) 44px; display: grid; gap: 30px; overflow: hidden; }
 .crew-words { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .crew-words p { font-size: 19px; color: #c9dad9; }
 .crew-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -241,7 +247,7 @@ audio { width: 100%; }
 .ticket-top { background: var(--c); display: flex; align-items: center; gap: 16px; padding: 16px 18px; }
 .ticket-top > svg { width: 78px; flex: none; border-radius: 10px; }
 .ticket-top div { flex: 1; display: grid; } .ticket-top b { font-size: 23px; line-height: 1.3; }
-.ticket dl { padding: 6px 20px; }
+.ticket dl { padding: 6px 20px; border-top: 2px dashed rgb(20 40 44 / 0.25); }
 .ticket dl div, .facts div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 dt { color: var(--soft); } dd { font-weight: 620; overflow-wrap: anywhere; }
 .ticket .sum { border: 0; } .ticket .sum dd { font-size: 23px; line-height: 1.3; }
@@ -281,9 +287,9 @@ dt { color: var(--soft); } dd { font-weight: 620; overflow-wrap: anywhere; }
 .money { width: 100%; display: grid; justify-items: center; gap: 18px; }
 .money output, .stepper output { font-size: 52px; line-height: 1.15; font-weight: 680; } .money small, .stepper small { font-size: 21px; font-weight: 600; color: var(--soft); }
 .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
-/* A bank note: a printed border and a round watermark. */
+/* A bank note: a printed border and the shapla watermark. */
 .note { --n: #5c7f6c; position: relative; display: grid; place-items: center; height: 88px; border: 0; border-radius: 5px; font-size: 30px; line-height: 1; font-weight: 700; padding: 6px 34px 0 0; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-  background: radial-gradient(circle at 84% 50%, rgb(255 255 255 / 0.32) 0 17%, transparent 17.500%), repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 3px, transparent 3px 8px), var(--n); box-shadow: inset 0 0 0 4px var(--n), inset 0 0 0 5.500px rgb(255 255 255 / 0.55), 0 2px 6px rgb(8 28 33 / 0.22); }
+  background: url("/art/shapla.svg") calc(100% - 10px) 50% / auto 52% no-repeat, repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 3px, transparent 3px 8px), var(--n); box-shadow: inset 0 0 0 4px var(--n), inset 0 0 0 5.500px rgb(255 255 255 / 0.55), 0 2px 6px rgb(8 28 33 / 0.22); }
 button.note:active { transform: scale(0.97); }
 .n1000 { --n: #75608f; } .n500 { --n: #4c7a63; } .n100 { --n: #41708c; } .n50 { --n: #9a6a3c; }
 
@@ -298,7 +304,7 @@ button.note:active { transform: scale(0.97); }
 .stepper output { display: grid; text-align: center; }
 .mycard { display: flex; align-items: center; gap: 16px; border-radius: 14px; padding: 18px; } .mycard > svg, .mycard > img { width: 104px; height: 104px; border-radius: 12px; flex: none; } .mycard div { display: grid; } .mycard b { font-size: 24px; line-height: 1.3; }
 .looks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .looks button { padding: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 0; background: var(--wash); } .looks svg { width: 100%; } .looks button[aria-pressed="true"] { outline: 3px solid var(--green); outline-offset: 2px; }
-.purse { background: #dfe5e4; padding: 26px var(--edge) 24px; transition: background 0.25s; } .purse[data-on] { background: var(--green); color: #fff; }
+.purse { background: url("/art/gamcha.svg") 50% 100% / 16px 16px repeat-x #dfe5e4; padding: 26px var(--edge) 40px; transition: background-color 0.25s; } .purse[data-on] { background-color: var(--green); color: #fff; }
 .purse-in { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
 .purse-face { width: 88px; height: 88px; border-radius: 12px; } .purse h1 { font-size: 19px; font-weight: 580; } .purse .sum { font-size: 38px; line-height: 1.2; font-weight: 680; }
 .switch { grid-column: 1 / -1; position: relative; height: 64px; border-radius: 32px; border: 0; background: #fff; color: var(--ink); font-size: 22px; line-height: 1; font-weight: 640; padding: 4px 20px 0 76px; } .switch i { position: absolute; left: 7px; top: 7px; width: 50px; height: 50px; border-radius: 50%; background: #8b9b9a; transition: left 0.2s, background 0.2s; }
@@ -335,11 +341,12 @@ button.note:active { transform: scale(0.97); }
   .people { grid-template-columns: 1fr 1fr; column-gap: 44px; } .person.best { grid-column: 1 / -1; grid-template-columns: 128px 1fr auto; padding: 22px 26px; margin-bottom: 8px; } .person.best .person-face { width: 128px; height: 128px; } .person.best h2 { font-size: 30px; } .person.best .btn { grid-column: auto; min-width: 180px; margin: 0; }
   .person { grid-template-columns: 92px 1fr auto; } .person-face { width: 92px; height: 92px; } .person .btn { grid-column: auto; margin: 0; }
   .sheet { margin: auto; border-radius: 18px; }
-  .crew { grid-template-columns: 1fr 1.1fr; align-items: center; gap: 48px; padding-block: 56px; }
+  .crew { grid-template-columns: 1fr 1.1fr; align-items: center; gap: 48px; padding-block: 72px 56px; }
 }
 @media (min-width: 1000px) {
   .hero { grid-template-columns: 1fr auto; gap: 56px; padding: 28px var(--side) 0; align-items: center; justify-content: normal; }
-  .house { width: clamp(400px, calc((100dvh - 105px) * 0.744), 580px); }
+  .hero { --house: clamp(400px, calc((100dvh - 117px) * 0.744), 580px); }
+  .house { width: var(--house); }
   .crew, .foot { padding-left: var(--side); padding-right: var(--side); }
   .hero h1 { font-size: 54px; line-height: 1.2; } .hero-words { gap: 20px; padding-bottom: 110px; } .hero-words > p { font-size: 22px; }
   .trades { grid-template-columns: repeat(6, 1fr); } .trades a { font-size: 18px; }

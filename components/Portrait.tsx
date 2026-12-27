@@ -1,10 +1,12 @@
+import { m } from "./ArtDefs";
+
 const SKIN = [["#c99069", "#a87049"], ["#b77d57", "#94603c"], ["#d5a17c", "#b47f59"], ["#9c6845", "#7b4d30"]];
 const SHIRT = [["#3f7467", "#28544a"], ["#5b7890", "#3f586c"], ["#a9803f", "#82602b"], ["#6d7f77", "#4d5c55"], ["#8d5a4c", "#6b4035"], ["#d9dfdc", "#b4bfba"]];
 const BACK = ["#dfe9e4", "#e9e4d8", "#dde6ea", "#e6e8e2"];
 
 /**
  * The worker's own photo. Until there is one, a quiet figure stands in for it.
- * The same number always gives the same figure; 1000 and above are women.
+ * Working men wear a gamcha. The same number always gives the same figure; 1000 and above are women.
  */
 export function Portrait({ look, photo, className }: { look: number; photo?: string | null; className?: string }) {
   if (photo) return <img src={photo} alt="" className={className} style={{ objectFit: "cover" }} />;
@@ -22,6 +24,7 @@ export function Portrait({ look, photo, className }: { look: number; photo?: str
       <path d="M74 88c21 4 35 13 36 36H78c4-12 2-26-4-36z" fill={shirtDark} opacity=".7" />
       <path d="M50 70h20v19c-3 7-17 7-20 0z" fill={skinDark} />
       {!woman && <path d="M46 88l4-3c4 9 16 9 20 0l4 3-8 14-6-6-6 6z" fill={shirtDark} />}
+      {!woman && n % 5 < 3 && <><path d="M47 82l6 6c-8 9-9 21-9 36H26c0-18 5-33 21-42zM73 82l-6 6c8 9 9 21 9 36h18c0-18-5-33-21-42z" fill={m("gamcha")} /><path d="M53 88c-8 9-9 21-9 36h-4c0-16 3-28 10-37zM67 88c8 9 9 21 9 36h4c0-16-3-28-10-37z" fill="#3d100b" opacity=".3" /></>}
       <path d="M41 46c0-15 7-24 19-24s19 9 19 24v8c0 14-9 25-19 25S41 68 41 54z" fill={skin} />
       <path d="M66 23c9 3 13 11 13 23v8c0 14-9 25-19 25 9-5 13-14 13-27 0-12-2-22-7-29z" fill={skinDark} opacity=".55" />
       {!woman && <path d="M41 50c-4-1-5 8 0 10M79 50c4-1 5 8 0 10" fill={skinDark} />}

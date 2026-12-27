@@ -24,7 +24,7 @@ const Box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => 
 );
 const Wheel = ({ x, y, r }: { x: number; y: number; r: number }) => (
   <g>
-    <circle cx={x} cy={y} r={r} fill="none" stroke="#1d2528" strokeWidth="3.600" />
+    <circle cx={x} cy={y} r={r} fill="none" stroke="var(--tyre, #1d2528)" strokeWidth="3.600" />
     <circle cx={x} cy={y} r={r - 2.6} fill="none" stroke="#a5b1b5" strokeWidth="1" />
     {Array.from({ length: 8 }, (_, i) => {
       const a = (i * Math.PI) / 8;
@@ -40,9 +40,23 @@ export const CycleVan = () => (
   <g>
     <Box x={14} y={34} w={26} h={22} /><Box x={43} y={26} w={24} h={30} />
     <path d="M8 57h70v6H8z" fill={m("wood")} /><path d="M8 63h70v2.500H8z" fill="#5f3f24" />
-    <path d="M26 65v18M74 64h14l12-22M88 64l12 22M96 50l4 36M74 64l14 22h12" stroke="#2b383c" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M94 42h13" stroke="#1b2529" strokeWidth="4" strokeLinecap="round" /><path d="M78 51h13c0 4-3 5-6 5s-7-1-7-5z" fill="#1b2529" />
+    <path d="M26 65v18M74 64h14l12-22M88 64l12 22M96 50l4 36M74 64l14 22h12" stroke="var(--frame, #2b383c)" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M94 42h13" stroke="var(--frame, #1b2529)" strokeWidth="4" strokeLinecap="round" /><path d="M78 51h13c0 4-3 5-6 5s-7-1-7-5z" fill="#1b2529" />
     <Wheel x={26} y={86} r={17} /><Wheel x={100} y={87} r={16} />
+  </g>
+);
+
+/** A cycle rickshaw with its folding painted hood. */
+export const Rickshaw = () => (
+  <g>
+    <path d="M42 63l30 4 21-25M72 67l-7-27M93 42l9 32M66 45h26" stroke="var(--frame, #2b383c)" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M89 37h13" stroke="var(--frame, #1b2529)" strokeWidth="4" strokeLinecap="round" /><path d="M58 35h15c0 4-3 6-7 6s-8-2-8-6z" fill="#1b2529" />
+    <path d="M7 47C2 20 20 3 45 4c8 0 14 2 18 6L52 24c-13-5-23 5-24 23z" fill={m("red")} /><path d="M12 47c-2-20 11-35 33-36M19 47c0-15 9-26 27-28" stroke="#6b1d12" strokeWidth="1.400" fill="none" opacity=".75" />
+    <path d="M63 10L52 24c-13-5-23 5-24 23" stroke="#f0b44c" strokeWidth="2.600" fill="none" strokeDasharray="3 1.600" />
+    <path d="M23 41h30a4 4 0 0 1 4 4v5H23z" fill="#1f6a5a" /><path d="M7 47h49v7c0 7-6 11-13 11H17c-7 0-10-7-10-13z" fill="#174f5c" /><path d="M7 47h49v3H7z" fill="#f0b44c" />
+    <path d="M31 62c-4-3-4-6 0-10 4 4 4 7 0 10zM31 62c-5 0-8-3-9-7 5 0 8 3 9 7zM31 62c5 0 8-3 9-7-5 0-8 3-9 7z" fill="#f7e9ea" /><path d="M12 57c3-3 5-3 7 0M43 57c3-3 5-3 7 0" stroke="#e5785f" strokeWidth="1.600" fill="none" />
+    <path d="M52 61h17v3.500H52z" fill="#8d653c" />
+    <Wheel x={28} y={74} r={16} /><Wheel x={103} y={74} r={16} />
   </g>
 );
 

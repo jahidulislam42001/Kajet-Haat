@@ -23,6 +23,7 @@ Then open http://localhost:3000. Other commands: `npm test`, `npm run typecheck`
 | Kinds of work, colours, usual prices | `lib/trades.ts` |
 | Areas | `lib/areas.ts` |
 | Colours and sizes | top of `app/globals.css` |
+| Alpona, jamdani, gamcha and shapla patterns | `public/art/` |
 | The tappable house | `components/House.tsx` |
 
 ## What is only a sample

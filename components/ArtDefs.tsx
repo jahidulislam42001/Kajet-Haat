@@ -21,6 +21,8 @@ const V: Record<string, [number, string, number?][]> = {
   streak: [[0, "#4d6464", 0.42], [1, "#4d6464", 0]],
   chill: [[0, "#5aa9c6", 0.9], [1, "#5aa9c6", 0]],
   plaster: [[0, "#cfc6b8"], [1, "#a89d8d"]],
+  sun: [[0, "#cf3b2a"], [0.55, "#d95a30"], [1, "#ee9d48"]],
+  clay: [[0, "#c47a55"], [1, "#8a4630"]],
   slab: [[0, "#e3ded4"], [1, "#aaa397"]],
 };
 export function ArtDefs() {
@@ -34,6 +36,8 @@ export function ArtDefs() {
         ))}
         <linearGradient id="m-tank" x1="0" x2="1"><stop offset="0" stopColor="#0f1718" /><stop offset=".3" stopColor="#46565a" /><stop offset=".55" stopColor="#263235" /><stop offset="1" stopColor="#0c1314" /></linearGradient>
         <linearGradient id="m-fridge" x1="0" x2="1"><stop offset="0" stopColor="#b3bec1" /><stop offset=".25" stopColor="#eef2f2" /><stop offset=".7" stopColor="#c8d1d3" /><stop offset="1" stopColor="#8f9da1" /></linearGradient>
+        <pattern id="m-gamcha" width="12" height="12" patternUnits="userSpaceOnUse"><g transform="scale(.5)"><path d="M0 0h24v24H0z" fill="#b23a2c" /><path d="M0 2h24v4H0zM2 0h4v24H2z" fill="#f6ead6" opacity=".62" /><path d="M0 11h24v1.500H0zM11 0h1.500v24H11z" fill="#f0c25e" opacity=".85" /><path d="M0 17h24v4H0zM17 0h4v24h-4z" fill="#6f1d16" opacity=".45" /></g></pattern>
+        <pattern id="m-kantha" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 0h16v16H0z" fill="#efe4cf" /><path d="M0 4h16M0 12h16" stroke="#c9b896" strokeWidth=".8" strokeDasharray="2 1.500" /><path d="M8 3.500c-3 3-3 6 0 9 3-3 3-6 0-9zM3.500 8c3-3 6-3 9 0-3 3-6 3-9 0z" fill="none" stroke="#b23a2c" strokeWidth="1.100" strokeDasharray="2 .8" /><circle cx="0" cy="8" r="1.300" fill="#1f6a7d" /><circle cx="16" cy="8" r="1.300" fill="#1f6a7d" /></pattern>
         <radialGradient id="m-glass" cx=".5" cy=".42" r=".62"><stop offset="0" stopColor="#fffbe9" /><stop offset=".5" stopColor="#ffe19a" /><stop offset="1" stopColor="#eeb04a" /></radialGradient>
         <radialGradient id="m-glow"><stop offset="0" stopColor="#ffe2a0" stopOpacity=".85" /><stop offset=".5" stopColor="#ffd584" stopOpacity=".28" /><stop offset="1" stopColor="#ffd584" stopOpacity="0" /></radialGradient>
         <radialGradient id="m-tyre"><stop offset=".6" stopColor="#3b4448" /><stop offset=".86" stopColor="#23292c" /><stop offset="1" stopColor="#0f1315" /></radialGradient>
