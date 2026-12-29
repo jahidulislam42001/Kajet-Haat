@@ -134,7 +134,9 @@ audio { width: 100%; }
 .house[data-fixed="van"] .van-art { animation: roll 0.5s ease-in forwards; }
 @keyframes roll { to { transform: translateX(130px); } }
 
-.trades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 20px; }
+/* A last row that is not full stays in the middle. */
+.trades { --n: 3; --gap: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); padding-top: 20px; }
+.trades li { width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n) - 0.1px); }
 .trades a, .trades button { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 10px; border: 0; border-radius: 12px; text-decoration: none; text-align: center; font-weight: 620; font-size: clamp(15px, 4.1vw, 19px); line-height: 1.3; transition: box-shadow 0.12s; }
 /* Running stitch, as on a nakshi kantha. */
 .trades a::after, .trades button::after { content: ""; position: absolute; inset: 5px; border: 1.5px dashed rgb(20 40 44 / 0.2); border-radius: 8px; pointer-events: none; }
@@ -331,7 +333,7 @@ button.note:active { transform: scale(0.97); }
   .top nav a[aria-current] { color: #fff; box-shadow: none; border-color: var(--amber); }
   .nav-icon i { border-color: var(--night); }
   .ask-foot { bottom: 0; }
-  .trades { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .trades { --n: 4; --gap: 14px; }
   .trades a { padding: 20px 8px 14px; }
   .how ol { grid-template-columns: repeat(3, 1fr); gap: 28px; }
   .how li { grid-template-columns: 1fr; row-gap: 8px; align-content: start; }
@@ -350,8 +352,8 @@ button.note:active { transform: scale(0.97); }
   .house { width: var(--house); }
   .crew, .foot { padding-left: var(--side); padding-right: var(--side); }
   .hero h1 { font-size: 54px; line-height: 1.2; } .hero-words { gap: 20px; padding-bottom: 110px; } .hero-words > p { font-size: 22px; }
-  .trades { grid-template-columns: repeat(6, 1fr); } .trades a { font-size: 18px; }
-  .pickable { grid-template-columns: repeat(4, 1fr); }
+  .trades { --n: 5; } .trades a { font-size: 18px; }
+  .pickable { --n: 4; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

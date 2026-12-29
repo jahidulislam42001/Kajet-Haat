@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { matchTrades, TRADES } from "../lib/trades.ts";
 import { AREAS, nearestArea } from "../lib/areas.ts";
 import { normalizePhone, showPhone, toBnDigits } from "../lib/phone.ts";
-import { findWorkers, WORKERS } from "../lib/people.ts";
+import { findWorkers, workerById, WORKERS } from "../lib/people.ts";
 import { tooEasy } from "../lib/pin.ts";
 import { bn, of, taka } from "../lib/words.ts";
 
@@ -14,8 +14,17 @@ test("a spoken sentence finds the right work", () => {
     ["দেয়ালে ফাটল", "mason"], ["ফ্রিজ নষ্ট", "appliance"], ["বাসা বদল করব", "loader"],
     ["গাড়ি নষ্ট হয়ে গেছে", "mechanic"], ["ঘর পরিষ্কার করতে হবে", "cleaner"], ["গ্রিল ঝালাই", "welder"],
     ["my tap is leaking water", "plumber"], ["AC not cooling", "ac"], ["pani porche", "plumber"], ["ভ্যান লাগবে", "van"],
+    ["চুল কাটতে হবে", "barber"], ["বাচ্চার চুল কাটব", "barber"], ["দাড়ি কামাতে হবে", "barber"], ["haircut at home", "barber"],
+    ["জুতা ছিঁড়ে গেছে", "cobbler"], ["স্যান্ডেল সেলাই", "cobbler"], ["ছাতা ভেঙে গেছে", "cobbler"], ["my shoe is torn", "cobbler"],
+    ["চাবি হারিয়ে গেছে", "locksmith"], ["দরজার তালা খুলছে না", "locksmith"], ["দরজার লক নষ্ট", "locksmith"], ["আলমারির চাবি হারিয়ে গেছে", "locksmith"],
+    ["গাড়ির চাবি হারিয়ে গেছে", "locksmith"], ["door lock is stuck", "locksmith"], ["chabi harai gese", "locksmith"], ["দরজা ভেঙে গেছে", "carpenter"],
   ];
   for (const [said, want] of cases) assert.equal(matchTrades(said)[0], want, said);
+});
+test("a stove is not hair, and a chair is not hair", () => {
+  assert.deepEqual(matchTrades("চুলা নষ্ট"), ["appliance"]);
+  assert.deepEqual(matchTrades("broken chair"), ["carpenter"]);
+  assert.deepEqual(matchTrades("জুতার তলা খুলে গেছে"), ["cobbler"], "a sole is not a lock");
 });
 test("words that mean nothing here find nothing", () => {
   assert.deepEqual(matchTrades("place"), []);
@@ -49,6 +58,11 @@ test("every area has at least four workers for every trade, happiest first", () 
     assert.equal(new Set(list.map((w) => w.name)).size, list.length);
   }
   assert.ok(WORKERS.every((w) => w.happy <= w.jobs && w.fee >= 100));
+});
+
+test("adding a trade leaves the older sample workers as they were", () => {
+  const w = workerById("jatrabari-mechanic-3")!;
+  assert.deepEqual([w.name, w.fee, w.look], ["বাবুল দাস", 400, 730]);
 });
 
 test("a name takes the right ending in Bangla", () => {

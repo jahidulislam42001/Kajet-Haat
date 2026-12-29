@@ -69,7 +69,12 @@ export function Work() {
 }
 
 /** What the customer wrote, or what else they sent. */
-const about = (o: Offer) => o.note || (o.voice ? "সমস্যাটা মুখে বলেছেন, শুনুন" : o.photo ? "সমস্যার ছবি দিয়েছেন" : "এসে দেখতে হবে");
+const about = (o: Offer) => {
+  if (o.note) return o.note;
+  const t = tradeById(o.trade)!;
+  if (t.askBn) return o.voice ? "কী করতে হবে মুখে বলেছেন, শুনুন" : t.problemBn;
+  return o.voice ? "সমস্যাটা মুখে বলেছেন, শুনুন" : o.photo ? "সমস্যার ছবি দিয়েছেন" : "এসে দেখতে হবে";
+};
 
 function Said({ o }: { o: Offer }) {
   if (!o.voice && !o.photo) return null;

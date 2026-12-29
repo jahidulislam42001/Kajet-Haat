@@ -156,6 +156,46 @@ const ART: Record<TradeId, React.ReactNode> = {
       <path d="M62 86l31-46c-5-9-2-20 9-25l-3 14 8 6 11-7c2 13-7 22-18 21L70 92a5.500 5.500 0 0 1-8-6z" fill={m("chrome")} />
     </>
   ),
+  barber: (
+    <>
+      <Shade y={112} rx={48} />
+      <path d="M97 10h7a5 5 0 0 1 5 5v88a5 5 0 0 1-5 5h-7z" fill={m("dark")} />
+      <path d={Array.from({ length: 19 }, (_, i) => `M83 ${12 + i * 5}h14v2.600H83a1.300 1.300 0 0 1 0-2.600z`).join("")} fill="#26323a" />
+      <path d="M104.500 16v80" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" fill="none" opacity=".35" />
+      <g transform="translate(43 58) rotate(17)"><path d="M-4.500 6C-6.500-14-5-34 1.500-54 5.500-36 6-14 4.500 6z" fill={m("chrome")} /><path d="M-4.500 4h9L2 27l-8 3z" fill={m("steel")} /><ellipse cx="-6" cy="40" rx="10" ry="12.500" fill="none" stroke={m("red")} strokeWidth="6.500" /></g>
+      <g transform="translate(43 58) rotate(-17)"><path d="M4.500 6C6.500-14 5-34-1.500-54-5.500-36-6-14-4.500 6z" fill={m("chrome")} /><path d="M1.500-46C-1-30-1.500-16-1.500-4" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" fill="none" opacity=".75" /><path d="M4.500 4h-9L-2 27l8 3z" fill={m("steel")} /><ellipse cx="6" cy="40" rx="10" ry="12.500" fill="none" stroke={m("red")} strokeWidth="6.500" /></g>
+      <circle cx="43" cy="58" r="4.600" fill="#45535a" /><path d="M40.500 56l5 4" stroke="#c6d0d2" strokeWidth="1.400" strokeLinecap="round" />
+    </>
+  ),
+  cobbler: (
+    <>
+      <Shade y={110} rx={52} />
+      <path d="M12 95h94c5 0 7 3 6 6s-4 4-8 4H46l-4-2v5H13a2 2 0 0 1-2-2z" fill={m("dark")} />
+      <path d="M15 45c9 5 24 5 34-1l24 20c9 6 34 5 37 23 1 4 0 8-3 8H13c-3-15 5-32 2-50z" fill={m("wood")} />
+      <path d="M15 45c9 5 24 5 34-1l4 3.500c-11 7-27 8-37.500 3.500z" fill="#5f3f24" />
+      <path d="M82 68c-5 8-6 17-4 27h29c3 0 4-4 3-8-2-13-17-16-28-19z" fill="#6f4727" opacity=".6" />
+      <path d="M14 72c9-2 15 3 17 23H13c-1-8 0-15 1-23z" fill="#6f4727" opacity=".6" />
+      <path d="M50 56l10-6M57 62l10-6M64 68l10-5" stroke="#f6ead6" strokeWidth="3" strokeLinecap="round" />
+      <path d="M88 76c7 1 13 4 15 8" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" fill="none" opacity=".6" />
+      <path d="M17 91h88" stroke="#f0b44c" strokeWidth="2" strokeDasharray="4.500 3.200" fill="none" />
+      <path d="M89 44l6 45 1.500 0 1.500-46z" fill={m("steel")} />
+      <path d="M88 40h11v6H88z" fill={m("chrome")} /><path d="M85 14c0-7 17-8 17 0 0 9-3 13-3 26H88c0-13-3-17-3-26z" fill={m("red")} /><path d="M90 14c0 7 2 11 2 19" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" fill="none" opacity=".5" />
+    </>
+  ),
+  locksmith: (
+    <>
+      <Shade y={110} rx={50} />
+      <path d="M27 56V34a18.500 18.500 0 0 1 37 0v22" stroke="#65747a" strokeWidth="10" fill="none" /><path d="M27 56V34a18.500 18.500 0 0 1 37 0v22" stroke="#c6d0d2" strokeWidth="7" fill="none" />
+      <path d="M25 54V34c0-9 5-16 13-19" stroke="#fff" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".75" />
+      <path d="M18 50h55a7 7 0 0 1 7 7v44a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7V57a7 7 0 0 1 7-7z" fill={m("amber")} />
+      <path d="M11 94h69v7a7 7 0 0 1-7 7H18a7 7 0 0 1-7-7z" fill="#8a5a1c" opacity=".35" /><path d="M11 63h69" stroke="#a9691a" strokeWidth="1.400" opacity=".6" />
+      <path d="M17 57v32" stroke="#fff" strokeWidth="2.600" strokeLinecap="round" fill="none" opacity=".6" />
+      <path d="M45.500 69a7 7 0 0 1 4 12.700L52 95H39l2.500-13.300a7 7 0 0 1 4-12.700z" fill="#26323a" />
+      <path d="M92.500 48h7v56l-3.500 4-3.500-4z" fill={m("steel")} /><path d="M93 82h-9v6h4v5h-4v7h9z" fill="#a5b1b5" /><path d="M97.500 50v50" stroke="#77858a" strokeWidth="1.200" />
+      <circle cx="96" cy="33" r="13" fill="none" stroke={m("chrome")} strokeWidth="8" /><path d="M85 28a12 12 0 0 1 8-7" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" fill="none" opacity=".8" />
+      <path d="M90 47h12v5H90z" fill={m("chrome")} />
+    </>
+  ),
 };
 
 /** One drawing per trade, all lit from the same side. */

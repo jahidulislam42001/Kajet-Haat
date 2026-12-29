@@ -1,7 +1,7 @@
-/** Every kind of work on the platform. Add a trade here and it appears everywhere. */
+/** Every kind of work on the platform. Add a trade at the end of TRADES and it appears everywhere; its drawing goes in components/Thing.tsx. */
 export type TradeId =
   | "plumber" | "electrician" | "painter" | "carpenter" | "mason" | "ac"
-  | "cleaner" | "van" | "loader" | "appliance" | "welder" | "mechanic";
+  | "cleaner" | "van" | "loader" | "appliance" | "welder" | "mechanic" | "barber" | "cobbler" | "locksmith";
 
 export type Trade = {
   id: TradeId;
@@ -11,6 +11,10 @@ export type Trade = {
   /** What is wrong, in the customer's words. Shown on the house. */
   problemBn: string;
   problemEn: string;
+  /** For work that is not a repair: what to ask the customer instead of "what is the problem?" */
+  askBn?: string;
+  /** What a customer might write. Shown in the empty box. */
+  egBn?: string;
   /** A quiet tint. The same one follows the trade through every screen. */
   color: string;
   /** Usual price for a visit in taka. Used as the starting point when a worker sets a price. */
@@ -44,6 +48,17 @@ export const TRADES: Trade[] = [
     words: ["ঝালাই", "গ্রিল", "গেট", "লোহা", "ওয়েল্ডিং", "weld", "grill", "gate", "iron", "steel", "metal", "jhalai"] },
   { id: "mechanic", bn: "গাড়ির মিস্ত্রি", en: "Mechanic", problemBn: "গাড়ি নষ্ট", problemEn: "Vehicle broken", color: "#E6E3DF", fee: 400,
     words: ["গাড়ি নষ্ট", "গাড়ি", "মোটরসাইকেল", "বাইক", "রিকশা", "চাকা", "টায়ার", "পাংচার", "ইঞ্জিন", "car", "bike", "motorcycle", "motorbike", "tyre", "tire", "puncture", "engine", "mechanic", "rickshaw", "gari"] },
+  // "চুল " and "chul " end with a space, so that "চুলা" (a stove) does not call the barber.
+  { id: "barber", bn: "নাপিত", en: "Barber", problemBn: "চুল কাটতে হবে", problemEn: "Haircut", color: "#E3E1EA", fee: 200,
+    askBn: "কী করতে হবে?", egBn: "দুইজনের চুল কাটতে হবে",
+    words: ["চুল ", "চুলের", "দাড়ি", "গোঁফ", "শেভ", "সেলুন", "হেয়ার", "hair", "beard", "shave", "shaving", "salon", "saloon", "napit", "chul ", "dari "] },
+  { id: "cobbler", bn: "মুচি", en: "Cobbler", problemBn: "জুতা ছিঁড়ে গেছে", problemEn: "Torn shoe", color: "#ECDDCB", fee: 100,
+    egBn: "স্যান্ডেলের ফিতা ছিঁড়ে গেছে",
+    words: ["জুতা", "জুতো", "স্যান্ডেল", "সেন্ডেল", "স্যান্ডাল", "চপ্পল", "কেডস", "চামড়া", "ব্যাগ", "ছাতা", "shoe", "sandal", "slipper", "leather", "bag", "umbrella", "muchi", "juta", "chata "] },
+  // The longer words are for "the key of the cupboard", which is not work for the carpenter.
+  { id: "locksmith", bn: "চাবির মিস্ত্রি", en: "Locksmith", problemBn: "তালা আটকে গেছে", problemEn: "Locked out", color: "#D5E5E0", fee: 200,
+    egBn: "চাবি হারিয়ে গেছে, দরজা খুলছে না",
+    words: ["চাবি", "তালা", "লক ", "লকার", "দরজার চাবি", "দরজার তালা", "দরজার লক", "আলমারির চাবি", "আলমারির তালা", "আলমারির লক", "গাড়ির চাবি", "মোটরসাইকেলের চাবি", "lock", "key", "keys", "door lock", "door key", "car key", "chabi", "tala "] },
 ];
 
 export const tradeById = (id: string): Trade | undefined => TRADES.find((t) => t.id === id);

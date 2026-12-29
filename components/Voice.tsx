@@ -102,7 +102,7 @@ export function Recorder({ value, onChange }: { value: string | null; onChange: 
         <Icon name={on ? "stop" : "mic"} size={56} />
         {on && <i style={{ transform: `scaleX(${left / LONGEST})` }} />}
       </button>
-      <p role="status">{on ? "বলা শেষ হলে আবার চাপ দিন" : note || "চাপ দিয়ে সমস্যার কথা বলুন"}</p>
+      <p role="status">{on ? "বলা শেষ হলে আবার চাপ দিন" : note || "চাপ দিয়ে মুখে বলুন"}</p>
     </div>
   );
 }

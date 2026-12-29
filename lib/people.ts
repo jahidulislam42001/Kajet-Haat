@@ -25,7 +25,10 @@ function people(): SampleWorker[] {
   const rnd = (n: number) => (s = (s * 48271) % 2147483647) % n;
   const pick = <T,>(list: T[]) => list[rnd(list.length)];
   const out: SampleWorker[] = [];
-  for (const area of AREAS) for (const trade of TRADES) {
+  // The first twelve trades were made together. Each later trade is made after them, so adding one
+  // never changes a sample worker that somebody has already called.
+  const rounds = [TRADES.slice(0, 12), ...TRADES.slice(12).map((t) => [t])];
+  for (const trades of rounds) for (const area of AREAS) for (const trade of trades) {
     const count = 4 + rnd(3);
     const used = new Set<string>();
     for (let i = 0; i < count; i++) {

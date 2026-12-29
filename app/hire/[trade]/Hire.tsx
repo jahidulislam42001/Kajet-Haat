@@ -57,12 +57,12 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
   );
 
   if (step === "tell") return (
-    <Ask {...frame} title="সমস্যাটা কী?" foot={<button type="button" className="btn main" onClick={next}>{voice || photo || note.trim() ? "এরপর" : "এসে দেখলেই হবে"}</button>}>
+    <Ask {...frame} title={trade.askBn ?? "সমস্যাটা কী?"} foot={<button type="button" className="btn main" onClick={next}>{voice || photo || note.trim() || trade.askBn ? "এরপর" : "এসে দেখলেই হবে"}</button>}>
       <Recorder value={voice} onChange={setVoice} />
       {photo
         ? <div className="shot"><img src={photo} alt="আপনার তোলা ছবি" /><button type="button" className="round" onClick={() => setPhoto(null)} aria-label="ছবি বাদ দিন"><Icon name="close" /></button></div>
         : <PhotoButton label="ছবি তুলে দেখান" onPhoto={setPhoto} />}
-      <label className="field"><span>চাইলে লিখুন</span><textarea rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="যেমন: রান্নাঘরের কল থেকে পানি পড়ে" /></label>
+      <label className="field"><span>চাইলে লিখুন</span><textarea rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={`যেমন: ${trade.egBn ?? "রান্নাঘরের কল থেকে পানি পড়ে"}`} /></label>
     </Ask>
   );
 
@@ -108,7 +108,7 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
         <dl>
           <div><dt>কখন</dt><dd>{DAY[day]}</dd></div>
           <div><dt>কোথায়</dt><dd>{address}, {areaById(area)?.bn}</dd></div>
-          {(voice || photo || note.trim()) && <div><dt>সমস্যা</dt><dd>{note.trim() || [voice && "আপনার বলা কথা", photo && "ছবি"].filter(Boolean).join(" আর ")}</dd></div>}
+          {(voice || photo || note.trim()) && <div><dt>{trade.askBn ? "কাজ" : "সমস্যা"}</dt><dd>{note.trim() || [voice && "আপনার বলা কথা", photo && "ছবি"].filter(Boolean).join(" আর ")}</dd></div>}
           <div className="sum"><dt>আসার খরচ</dt><dd>{price}</dd></div>
         </dl>
         <p>কাজের দাম মিস্ত্রি দেখে বলবেন। আপনি রাজি হলে তবেই কাজ শুরু।</p>

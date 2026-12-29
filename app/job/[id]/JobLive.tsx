@@ -95,7 +95,7 @@ export function JobLive({ id }: { id: string }) {
           <div><dt>কোথায়</dt><dd>{place}</dd></div>
           <div><dt>কখন</dt><dd>{DAY[j.day]}</dd></div>
           <div><dt>আসার খরচ</dt><dd>{taka(j.fee ?? 0)}</dd></div>
-          {j.note && <div><dt>সমস্যা</dt><dd>{j.note}</dd></div>}
+          {j.note && <div><dt>{trade.askBn ? "কাজ" : "সমস্যা"}</dt><dd>{j.note}</dd></div>}
         </dl>
         {j.voice && <audio controls src={j.voice} />}
         <button type="button" className="btn sun" onClick={() => setPaying(true)}><Icon name="check" />কাজ শেষ হয়েছে</button>
