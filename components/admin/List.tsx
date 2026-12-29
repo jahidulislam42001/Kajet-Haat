@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import type { Page } from "@/lib/admin-types";
 import { askAdmin, useAsk, useWords } from "@/lib/admin";
 import { useAct } from "@/lib/store";
-import { Icon } from "../Icons";
-import { Broken, Chips, Pages, Sheet, Warn, type Pick } from "./Bits";
+import { Broken, Head, Pages, Sheet, Warn } from "./Bits";
+import { say } from "./Menu";
+import { Sign } from "./Sign";
 
 /** What is being looked at is kept in the address, so going back and sharing a link both work. */
 export function useLook() {
@@ -29,41 +30,58 @@ export function Search({ q, hint, onSearch }: { q: string; hint: string; onSearc
     return () => clearTimeout(soon);
   });
   return (
-    <label className="find"><Icon name="search" /><span className="sr">{t("Search", "খুঁজুন")}</span>
+    <label className="find"><Sign name="search" /><span className="sr">{t("Search", "খুঁজুন")}</span>
       <input type="search" value={text} placeholder={hint} maxLength={80} onChange={(e) => setText(e.target.value)} />
     </label>
   );
 }
 
-export type Change = (what: string, body?: object) => Promise<boolean>;
-/** A list to search and narrow down. Tapping a line opens everything about it, with what can be done. */
-export function List<T extends { id: string }, P extends Page<T> = Page<T>>({ name, title, count, hint, shows, heads, line, detail, label }: {
-  name: "people" | "jobs"; title: string; count: (page: P) => string; hint: string; shows: Pick[]; /** Over the columns, where there is room for them. */ heads: string[];
-  line: (x: T) => React.ReactNode; detail: (x: T, change: Change, busy: boolean) => React.ReactNode; label: (x: T) => string;
+/** What can be done with one of them, from its row or from its own sheet. */
+export type Tools = {
+  /** Opens everything about it, or straight at one thing, such as "ban". */ open: (view?: string) => void;
+  /** Tells the server, then says it in the corner. False when it did not work. */ change: (what: string, said: string, body?: object) => Promise<boolean>;
+  busy: boolean;
+};
+/** A list to search and narrow down. Every row carries its own buttons, and its name opens everything about it. */
+export function List<T extends { id: string }, P extends Page<T> = Page<T>>({ name, title, about, count, hint, shows, row, detail, label }: {
+  name: "people" | "jobs" | "contacts"; title: string; about: string; count: (page: P) => string; hint: string; shows: [id: string, text: string][];
+  row: (x: T, tools: Tools) => React.ReactNode; detail: (x: T, tools: Tools, view: string) => React.ReactNode; label: (x: T) => string;
 }) {
   const { t } = useWords();
   const { q, show, page, go } = useLook();
   const { data, trouble, old, reload } = useAsk<P>(`${name}?${new URLSearchParams({ q, show: show || "all", page: String(page) })}`);
-  const [open, setOpen] = useState<T | null>(null);
+  const [on, setOn] = useState<{ x: T; view: string; /** Straight from a row to one thing, such as "ban": back to the list when that is over. */ quick?: boolean } | null>(null);
   const { act, busy, trouble: failed, clear } = useAct();
-  const change: Change = (what, body = {}) => act(async () => {
-    const r = await askAdmin("POST", `${name}/${open!.id}/${what}`, body);
-    setOpen(r.item ?? null); reload();
+  const tools = (x: T, inSheet: boolean): Tools => ({
+    busy, open: (view = "") => { clear(); setOn(inSheet && on?.quick ? null : { x, view, quick: !inSheet && view !== "" }); },
+    change: async (what, said, body = {}) => {
+      let trouble = "";
+      const ok = await act(async () => {
+        try { const r = await askAdmin("POST", `${name}/${x.id}/${what}`, body); setOn(inSheet && !on?.quick && r.item ? { x: r.item, view: "" } : null); reload(); }
+        catch (e) { trouble = (e as Error).message; throw e; }
+      });
+      if (ok) say(said); else if (!inSheet) say(trouble, true); // a sheet shows it by itself
+      return ok;
+    },
   });
   return (
     <section className="page desk">
-      <div className="line"><h1>{title}</h1>{data && <p className="soft" role="status">{count(data)}</p>}</div>
-      <Search q={q} hint={hint} onSearch={(text) => go({ q: text, page: "" })} />
-      <Chips label={t("What to show", "কোনগুলো দেখাব")} all={shows} now={show} onPick={(id) => go({ show: id, page: "" })} />
-      {trouble ? <Broken text={trouble} retry={reload} /> : !data ? <p role="status">{t("Loading…", "খুঁজছি…")}</p> : (
+      <Head title={title} about={about} />
+      <div className="tools"><Search q={q} hint={hint} onSearch={(text) => go({ q: text, page: "" })} />
+        <select className="pick" aria-label={t("What to show", "কোনগুলো দেখাব")} value={shows.some(([id]) => id === show) ? show : ""} onChange={(e) => go({ show: e.target.value, page: "" })}>{shows.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
+        <p className="tools-count" role="status">{data && count(data)}</p></div>
+      {trouble ? <Broken text={trouble} retry={reload} /> : !data ? <p className="box none" role="status">{t("Loading…", "খুঁজছি…")}</p> : (
         <>
-          <div className="box list">{data.items.length
-            ? <><div className="heads" aria-hidden="true">{heads.map((h) => <span key={h}>{h}</span>)}</div><ul className="ledger wide" data-old={old || undefined}>{data.items.map((x) => <li key={x.id}><button type="button" className="entry" onClick={() => { clear(); setOpen(x); }}>{line(x)}<span className="turn"><Icon name="back" /></span></button></li>)}</ul></>
-            : <p className="none">{q ? t("Nothing was found. Try something else.", "কিছু পাওয়া গেল না। অন্য কিছু লিখে দেখুন।") : t("Nothing here right now.", "এখানে এখন কিছু নেই।")}</p>}</div>
+          {data.items.length ? <ul className="rows" data-old={old || undefined}>{data.items.map((x) => <li key={x.id} className="row">{row(x, tools(x, false))}</li>)}</ul>
+            : <p className="box none">{q ? t("Nothing was found. Try something else.", "কিছু পাওয়া গেল না। অন্য কিছু লিখে দেখুন।") : t("Nothing here right now.", "এখানে এখন কিছু নেই।")}</p>}
           <Pages page={data.page} pages={data.pages} go={(n) => { go({ page: String(n) }); window.scrollTo(0, 0); }} />
         </>
       )}
-      {open && <Sheet key={open.id} label={label(open)} onClose={() => setOpen(null)}><Warn>{failed}</Warn>{detail(open, change, busy)}</Sheet>}
+      {on && <Sheet key={on.x.id} label={label(on.x)} onClose={() => setOn(null)}><Warn>{failed}</Warn>{detail(on.x, tools(on.x, true), on.view)}</Sheet>}
     </section>
   );
+}
+/** The words of a row. The whole row opens the sheet, through the name. On a wide screen they stand in columns. */
+export function RowWords({ name, marks, onOpen, children }: { name: React.ReactNode; marks?: React.ReactNode; onOpen: () => void; children: React.ReactNode }) {
+  return <div className="row-words"><h2><button type="button" className="row-name" onClick={onOpen}>{name}</button></h2><div className="marks">{marks}</div>{children}</div>;
 }

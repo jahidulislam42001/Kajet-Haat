@@ -12,6 +12,20 @@ export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l);
 export const useWords = () => WORDS[useSyncExternalStore((fn) => { speakers.add(fn); return () => { speakers.delete(fn); }; }, langNow, () => "en" as const)];
 const t = (en: string, bn: string) => WORDS[langNow()].t(en, bn);
 
+/** Light, unless dark was chosen in this browser. */
+export type Theme = "light" | "dark";
+const SHADE = "kh-admin-theme";
+let theme: Theme | null = null;
+const painters = new Set<() => void>();
+const themeNow = (): Theme => {
+  if (!theme) { let said: string | null = null; try { said = localStorage.getItem(SHADE); } catch { /* private mode */ } theme = said === "dark" ? "dark" : "light"; }
+  return theme;
+};
+export function setTheme(next: Theme) { theme = next; try { localStorage.setItem(SHADE, next); } catch { /* private mode */ } painters.forEach((f) => f()); }
+export const useTheme = () => useSyncExternalStore((fn) => { painters.add(fn); return () => { painters.delete(fn); }; }, themeNow, () => "light" as Theme);
+/** Runs before anything is painted, so a dark page never flashes white first. */
+export const FIRST_THEME = `try{if(localStorage.getItem("${SHADE}")==="dark")document.currentScript.parentNode.dataset.theme="dark"}catch{}`;
+
 /** The only file through which the admin's screens talk to the server. */
 export type Door = {
   me: AdminMe | null;

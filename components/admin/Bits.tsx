@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import type { AdminDid, Letter } from "@/lib/admin-types";
 import { reasonToSave } from "@/lib/admin-words";
 import { useAsk, useWords } from "@/lib/admin";
-import { Icon } from "../Icons";
+import { Sign } from "./Sign";
+
+/** The top of every page: what it is called and what it is for. */
+export const Head = ({ title, about, children }: { title: string; about: string; children?: React.ReactNode }) => <header className="page-top"><div><h1>{title}</h1><p>{about}</p></div>{children}</header>;
 
 /** A photo, or the first letter of the name. */
 export const Initial = ({ name, photo }: { name: string; photo?: string | null }) =>
@@ -36,7 +39,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   return (
     <dialog ref={box} className="sheet book" aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
       <div className="sheet-in">
-        <button type="button" className="round sheet-x" onClick={() => box.current?.close()} aria-label={t("Close", "বন্ধ করুন")}><Icon name="close" /></button>
+        <button type="button" className="btn plain small icon sheet-x" onClick={() => box.current?.close()} aria-label={t("Close", "বন্ধ করুন")}><Sign name="close" /></button>
         {children}
       </div>
     </dialog>
@@ -70,21 +73,6 @@ export function Sure({ title, note, label, right, button, busy, onSend, onBack }
   );
 }
 
-export type Pick = { id: string; text: string; tone?: Tone; count?: string };
-/** Filters. On a phone they are one line that can be pushed sideways, with the chosen one in sight. */
-export function Chips({ label, all, now, onPick }: { label: string; all: Pick[]; now: string; onPick: (id: string) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = row.current, on = box?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
-  }, [now, all.length]);
-  return (
-    <div className="chips slide" role="group" aria-label={label} ref={row}>
-      {all.map((c) => <button type="button" key={c.id} data-tone={c.tone} aria-pressed={c.id === now} onClick={() => onPick(c.id)}>{c.text}{c.count && <> <small>{c.count}</small></>}</button>)}
-    </div>
-  );
-}
-
 export function Pages({ page, pages, go }: { page: number; pages: number; go: (n: number) => void }) {
   const { t, num } = useWords();
   if (pages < 2) return null;
@@ -105,16 +93,18 @@ const DID: Record<string, readonly [en: string, bn: string]> = {
   approve: ["approved the admin account of", "অ্যাডমিন বানিয়েছেন"], reject: ["refused the admin account of", "অ্যাডমিন হতে দেননি"], remove: ["took away the admin access of", "অ্যাডমিন থেকে বাদ দিয়েছেন"],
   "delete person": ["deleted the account of", "অ্যাকাউন্ট মুছে ফেলেছেন"], "delete job": ["deleted the job", "কাজ মুছে ফেলেছেন"], "delete admin": ["deleted the admin account of", "অ্যাডমিন অ্যাকাউন্ট মুছে ফেলেছেন"],
 };
-const TONES: Record<string, Tone> = { ban: "bad", delete: "bad", stop: "bad", clear: "bad", reject: "bad", remove: "bad", unban: "good", check: "good", approve: "good", show: "demo", hide: "demo" };
+const SIGNS: Record<string, [sign: string, tone: Tone]> = {
+  ban: ["ban", "bad"], unban: ["undo", "good"], check: ["check", "good"], uncheck: ["undo", "off"], stop: ["ban", "bad"], delete: ["trash", "bad"], clear: ["trash", "bad"],
+  approve: ["shield", "good"], reject: ["ban", "bad"], remove: ["ban", "bad"], show: ["eye", "demo"], hide: ["hidden", "demo"],
+};
 export function Did({ l }: { l: AdminDid }) {
   const w = useWords(), { t } = w;
-  const did = DID[l.action] ?? DID[`${l.action} ${l.kind}`] ?? [l.action, l.action];
+  const did = DID[l.action] ?? DID[`${l.action} ${l.kind}`] ?? [l.action, l.action], [sign, tone] = SIGNS[l.action] ?? ["log", "off"];
   const target = l.kind === "job" && l.about ? w.job(l.about, l.target) : l.kind === "data" ? `${w.shelf(l.about)}, ${t(w.num(l.count), `${w.num(l.count)}টা`)}` : l.kind === "sample" ? `${l.target} (${t("sample", "নমুনা")})` : l.target;
   return (
-    <li className="did" data-tone={TONES[l.action] ?? "off"}>
-      <p><b>{l.who || t("The owner", "মালিক")}</b> {t(did[0], `${did[1]}:`)} <b>{target}</b></p>
-      {l.reason && <p>{t("Reason:", "কারণ:")} {w.reason(l.reason)}</p>}
-      <time dateTime={new Date(l.at).toISOString()}>{w.when(l.at)}</time>
+    <li className="row did"><span className="sign-face" data-tone={tone}><Sign name={sign} /></span>
+      <div className="row-words"><p><b>{l.who || t("The owner", "মালিক")}</b> {t(did[0], `${did[1]}:`)} <b>{target}</b></p>
+        <p className="row-more"><time dateTime={new Date(l.at).toISOString()}>{w.when(l.at)}</time>{l.reason && <span>{t("Reason:", "কারণ:")} {w.reason(l.reason)}</span>}</p></div>
     </li>
   );
 }

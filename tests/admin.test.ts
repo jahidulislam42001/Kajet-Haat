@@ -4,7 +4,7 @@ import { startMongo } from "../scripts/mongo.mjs";
 import { Admin, AdminLink, AdminLog, AdminSession, connect, disconnect, File, HiddenSample, Job, Limit, newId, Session, User } from "../server/db.ts";
 import { handle } from "../server/api.ts";
 import { letters } from "../server/mail.ts";
-import type { AdminDid, AdminJob, AdminPerson, Overview, People, Rows } from "../lib/admin-types.ts";
+import type { AdminDid, AdminJob, AdminPerson, Contact, Overview, Page, People, Rows } from "../lib/admin-types.ts";
 import { reasonToSave, WORDS } from "../lib/admin-words.ts";
 import { findWorkers, WORKERS } from "../lib/people.ts";
 import type { Me } from "../lib/types.ts";
@@ -150,7 +150,7 @@ test("shutting a worker out: signed out, hidden, off the job, and back again", a
 
 test("finding people by name or number, and only what an admin may see of them", async () => {
   const a = await admin(), w = await worker("সালাম মিয়া", { photo: JPEG }), c = await person("রেহানা (নতুন)");
-  await c.ask("POST", "jobs", { ...JOB, askedId: w.id, voice: VOICE });
+  await c.ask("POST", "jobs", { ...JOB, askedId: w.id, voice: VOICE, photo: JPEG });
   const find = async (q: string, show = "all") => ((await a.ask("GET", `admin/people?show=${show}&q=${encodeURIComponent(q)}`)).body.items as AdminPerson[]).filter((p) => !p.sample).map((p) => p.name);
   assert.deepEqual(await find("সালাম"), ["সালাম মিয়া"]);
   for (const q of [w.no, `+88${w.no}`, w.no.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]), `${w.no.slice(0, 5)}-${w.no.slice(5)}`, w.no.slice(-5)]) assert.deepEqual(await find(q), ["সালাম মিয়া"], q);
@@ -162,12 +162,49 @@ test("finding people by name or number, and only what an admin may see of them",
   assert.deepEqual(await find("", "unchecked"), ["রেহানা (নতুন)"]);
   const jobs = (await a.ask("GET", `admin/jobs?q=${c.no}`)).body.items as AdminJob[];
   assert.equal(jobs.length, 1); assert.equal(jobs[0].worker!.yes, false); assert.equal(jobs[0].voice, true);
+  assert.equal(jobs[0].address, JOB.address, "admins see where the job is");
+  const photo = await a.ask("GET", jobs[0].photo!.replace("/api/", "")); assert.equal(photo.status, 200); assert.equal(photo.raw.headers.get("content-type"), "image/jpeg");
+  for (const b of [browser(), c, w]) assert.equal((await b.ask("GET", jobs[0].photo!.replace("/api/", ""))).status, 401, "but only admins");
+  const voice = (await File.findOne({ type: /^audio/ }).lean())!; assert.equal((await a.ask("GET", `admin/files/${voice._id}`)).status, 404, "what was said is nobody else's business");
   let all = "";
-  for (const path of ["overview", "people", "jobs", "records", ...["people", "jobs", "files", "signins", "admins", "adminins", "links"].map((k) => `records/${k}`)]) {
+  for (const path of ["overview", "people", "jobs", "contacts", `contacts/${c.id}-${w.id}`, "records", ...["people", "jobs", "files", "signins", "admins", "adminins", "links"].map((k) => `records/${k}`)]) {
     const r = await a.ask("GET", `admin/${path}`); assert.equal(r.status, 200, path); all += JSON.stringify(r.body);
   }
-  const hidden = [JOB.address, "scrypt", PASSWORD, "some sound", ...(await Session.find().lean()).map((s) => s._id), ...(await AdminSession.find().lean()).map((s) => s._id), ...(await AdminLink.find().lean()).map((s) => s._id)];
+  const hidden = ["scrypt", PASSWORD, "some sound", ...(await Session.find().lean()).map((s) => s._id), ...(await AdminSession.find().lean()).map((s) => s._id), ...(await AdminLink.find().lean()).map((s) => s._id)];
   for (const secret of hidden) assert.ok(!all.includes(secret), secret);
+});
+
+test("who is in touch with whom: every customer with every worker they booked, the newest first", async () => {
+  const a = await admin(), w = await worker("সালাম মিয়া"), x = await worker("জামাল উদ্দিন"), c = await person("রেহানা"), d = await person("নুসরাত");
+  const see = async (show = "all", q = "") => (await a.ask("GET", `admin/contacts?show=${show}&q=${encodeURIComponent(q)}`)).body as Page<Contact>;
+  const names = async (show?: string, q?: string) => (await see(show, q)).items.map((p) => `${p.customer.name} > ${p.worker.name}`);
+  assert.equal((await see()).total, 0);
+  const old = (await c.ask("POST", "jobs", { ...JOB, askedId: w.id, voice: VOICE })).body.id;
+  await w.ask("POST", `jobs/${old}/take`); await w.ask("POST", `jobs/${old}/earned`, { money: 500 });
+  await Job.updateOne({ _id: old }, { $set: { createdAt: new Date(Date.now() - 3 * 86400000) } });
+  const again = (await c.ask("POST", "jobs", { ...JOB, askedId: w.id })).body.id;
+  await d.ask("POST", "jobs", { ...JOB, askedId: x.id });
+  const { items: [first, second], total } = await see();
+  assert.equal(total, 2); assert.deepEqual([first.customer.name, first.worker.name, first.jobs, first.numbers, first.status], ["নুসরাত", "জামাল উদ্দিন", 1, false, "open"], "only asked: they do not have each other's number yet");
+  assert.deepEqual([second.customer.name, second.worker.name, second.jobs, second.voices, second.numbers, second.status], ["রেহানা", "সালাম মিয়া", 2, 1, true, "open"]);
+  assert.ok(second.first < second.last - 86400000); assert.equal(second.customer.phone, `+88${c.no}`);
+  assert.deepEqual(((await a.ask("GET", `admin/contacts/${second.id}`)).body.jobs as AdminJob[]).map((j) => j.id), [again, old]);
+  assert.deepEqual((await a.ask("GET", `admin/contacts/${c.id}-${x.id}`)).body.jobs, []);
+
+  const both = ["নুসরাত > জামাল উদ্দিন", "রেহানা > সালাম মিয়া"];
+  assert.deepEqual(await names("waiting"), both); assert.deepEqual(await names("now"), []); assert.deepEqual(await names("shared"), [both[1]]); assert.deepEqual(await names("sample"), []);
+  for (const q of ["রেহানা", c.no, "সালাম", w.no]) assert.deepEqual(await names("all", q), [both[1]], q);
+  await w.ask("POST", `jobs/${again}/take`); assert.deepEqual(await names("now"), [both[1]]);
+
+  const SAMPLE = "mirpur-painter-0"; await d.ask("POST", "jobs", { ...JOB, trade: "painter", askedId: SAMPLE });
+  const [s] = (await see("sample")).items; assert.deepEqual([s.worker.id, s.worker.sample, s.worker.phone, s.numbers], [SAMPLE, true, null, false]);
+  assert.equal((await a.ask("GET", `admin/contacts/${s.id}`)).body.jobs.length, 1);
+  assert.deepEqual(((await a.ask("GET", "admin/overview")).body as Overview).newest.contacts.map((p) => p.id), (await see()).items.map((p) => p.id));
+
+  await a.ask("POST", `admin/people/${x.id}/ban`, { reason: "কারণ আছে" }); assert.equal((await see("all", "নুসরাত")).items.find((p) => p.worker.id === x.id)!.worker.banned, true);
+  await a.ask("POST", `admin/people/${x.id}/delete`, {}); assert.ok((await see()).items.every((p) => p.customer.name), "a deleted worker does not break the list");
+  for (const b of [browser(), c, w]) for (const path of ["contacts", `contacts/${second.id}`]) assert.equal((await b.ask("GET", `admin/${path}`)).status, 401);
+  for (const bad of ["contacts/nobody", `contacts/${c.id}`, `contacts/${c.id}-$ne`]) assert.equal((await a.ask("GET", `admin/${bad}`)).status, 404, bad);
 });
 
 test("sample workers: listed after the real people, hidden by an admin, and brought back", async () => {

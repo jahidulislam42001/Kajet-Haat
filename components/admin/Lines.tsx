@@ -1,49 +1,53 @@
 "use client";
-import type { AdminJob, AdminPerson } from "@/lib/admin-types";
+import type { AdminJob, AdminPerson, Contact, Someone } from "@/lib/admin-types";
 import type { Words } from "@/lib/admin-words";
 import { useWords } from "@/lib/admin";
 import { tradeById } from "@/lib/trades";
+import type { JobStatus } from "@/lib/types";
 import { Portrait } from "../Portrait";
 import { Thing } from "../Thing";
 import { Initial, Mark } from "./Bits";
+import { Sign } from "./Sign";
 
 /** How a number is typed, for links to a search. */
 export const typed = (phone: string) => phone.replace("+88", "");
-export const face = (p: AdminPerson) => (p.worker ? <Portrait look={p.worker.look} photo={p.worker.photo} className="entry-face" /> : <Initial name={p.name} />);
+export const personLink = (x: { id: string; phone: string | null }) => `/admin/people?q=${x.phone ? typed(x.phone) : x.id}`;
+
+/** A worker's photo or drawn figure, or the first letter of a customer's name. */
+export const face = (p: AdminPerson) => (p.worker ? <Portrait look={p.worker.look} photo={p.worker.photo} className="face" /> : <Initial name={p.name} />);
+export const jobFace = (trade: AdminJob["trade"]) => <span className="face" style={{ background: tradeById(trade)?.color }}><Thing id={trade} /></span>;
 export const work = (p: AdminPerson, w: Words) => (p.worker ? p.worker.trades.map(w.trade).join(", ") : w.t("Customer", "ক্রেতা"));
 
-export function PersonLine({ p }: { p: AdminPerson }) {
-  const w = useWords(), { t } = w;
-  return (
-    <>
-      {face(p)}
-      <span className="entry-words">
-        <b>{p.name}</b>
-        <span>{!p.sample && <><span className="whole">{w.phone(p.phone)}</span>, </>}{w.area(p.area)}</span>
-        <span>{work(p, w)}</span>
-      </span>
-      {p.sample ? <span className="marks"><Mark tone="demo">{t("Sample", "নমুনা")}</Mark>{p.sample.hidden && <Mark>{t("Hidden", "লুকানো")}</Mark>}</span> : p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : !p.checked && <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>}
-    </>
-  );
+export function PersonMarks({ p }: { p: AdminPerson }) {
+  const { t } = useWords();
+  if (p.sample) return <><Mark tone="demo">{t("Sample", "নমুনা")}</Mark>{p.sample.hidden && <Mark>{t("Hidden", "লুকানো")}</Mark>}</>;
+  return p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : p.checked ? null : <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>;
 }
 
-export const TONE = { open: "wait", accepted: "live", done: "good", cancelled: "off", missed: "bad" } as const;
-/** A job's state, the same words and colour in the list and on its own sheet. */
-export function JobMark({ j }: { j: AdminJob }) {
-  const { t, status } = useWords();
-  return j.stopped ? <Mark tone="bad">{t("Stopped by an admin", "অ্যাডমিন বন্ধ করেছেন")}</Mark> : <Mark tone={TONE[j.status]}>{status(j.status)}</Mark>;
+const TONE = { open: "wait", accepted: "live", done: "good", cancelled: "off", missed: "bad" } as const;
+export const toneOf = (s: JobStatus) => TONE[s];
+/** A job's state, the same words and colour everywhere. */
+export function JobMark({ status, stopped }: { status: JobStatus; stopped: string | null }) {
+  const { t, status: say } = useWords();
+  return stopped ? <Mark tone="bad">{t("Stopped by an admin", "অ্যাডমিন বন্ধ করেছেন")}</Mark> : <Mark tone={TONE[status]}>{say(status)}</Mark>;
 }
-export function JobLine({ j }: { j: AdminJob }) {
-  const { t, trade, area, when, mood } = useWords();
+
+export const nameOf = (x: Contact, side: "customer" | "worker", { t }: Words) => x[side].name || (side === "customer" ? t("Deleted customer", "মুছে ফেলা ক্রেতা") : t("Deleted worker", "মুছে ফেলা মিস্ত্রি"));
+function End({ x, side }: { x: Contact; side: "customer" | "worker" }) {
+  const w = useWords(), { t } = w, who: Someone = x[side], sample = side === "worker" && x.worker.sample;
   return (
-    <>
-      <span className="entry-face" style={{ background: tradeById(j.trade)?.color }}><Thing id={j.trade} /></span>
-      <span className="entry-words">
-        <b>{j.customer?.name ?? t("Deleted customer", "মুছে ফেলা ক্রেতা")}</b>
-        <span>{trade(j.trade)}, {area(j.area)}</span>
-        <span>{when(j.createdAt)}</span>
-      </span>
-      <span className="marks"><JobMark j={j} />{j.worker?.sample && <Mark tone="demo">{t("Sample worker", "নমুনা মিস্ত্রি")}</Mark>}{j.mood === 1 && <Mark tone="bad">{mood(1)}</Mark>}</span>
-    </>
+    <span className="tie-end">
+      {who.look !== null || who.photo ? <Portrait look={who.look ?? 0} photo={who.photo} className="face" /> : <Initial name={who.name || "?"} />}
+      <span><b>{nameOf(x, side, w)}</b><small>{who.phone ? <span className="whole">{w.phone(who.phone)}</span> : sample ? t("Sample worker", "নমুনা মিস্ত্রি") : t("Account deleted", "অ্যাকাউন্ট নেই")}</small>{who.banned && <Mark tone="bad">{t("Banned", "আটকানো")}</Mark>}</span>
+    </span>
+  );
+}
+/** A customer and a worker, joined by a stitch. It is broken while the worker was only asked, and whole once they have each other's number. */
+export function Tie({ x }: { x: Contact }) {
+  const { t, trade } = useWords();
+  return (
+    <span className="tie" data-on={x.numbers || undefined}>
+      <End x={x} side="customer" /><span className="tie-thread" title={trade(x.trade)}>{jobFace(x.trade)}<span className="sr">{t(` booked for ${trade(x.trade)}: `, ` ডেকেছেন, ${trade(x.trade)}: `)}</span></span><End x={x} side="worker" />
+    </span>
   );
 }

@@ -25,7 +25,7 @@ export function Request() {
       <h1>{a.status === "approved" ? t(`${a.name} is now an admin`, `${a.name} এখন অ্যাডমিন`) : a.status === "rejected" ? t(`${a.name} is not an admin`, `${a.name} অ্যাডমিন নন`) : t(`${a.name} signed up as an admin`, `${a.name} অ্যাডমিন হিসেবে সাইন আপ করেছেন`)}</h1>
       <Facts rows={[[t("Name", "নাম"), a.name], [t("Email", "ইমেইল"), a.email], [t("Status", "অবস্থা"), a.status === "approved" ? <Mark key="a" tone="good">{t("Approved", "অনুমোদিত")}</Mark> : a.status === "rejected" ? <Mark key="r" tone="bad">{t("Refused", "ফিরিয়ে দেওয়া হয়েছে")}</Mark> : <Mark key="p" tone="wait">{t("Waiting", "অপেক্ষায়")}</Mark>]]} />
       {done && <p className="tip" role="status">{t("Done. If you change your mind later, use the link in the same email again.", "হয়ে গেছে। পরে মত বদলালে একই ইমেইলের লিংকে আবার চাপ দিন।")}</p>}
-      {a.status === "pending" && <p>{t("Admins can see people’s names and numbers, and can ban and delete them. Approve only somebody you know.", "অ্যাডমিন মানুষের নাম আর নম্বর দেখতে পান, কাউকে আটকাতে আর মুছতে পারেন। চেনা মানুষ হলে তবেই অনুমোদন দিন।")}</p>}
+      {a.status === "pending" && <p>{t("Admins can see people’s names, numbers and home addresses, and can ban and delete them. Approve only somebody you know.", "অ্যাডমিন মানুষের নাম, নম্বর আর বাসার ঠিকানা দেখতে পান, কাউকে আটকাতে আর মুছতে পারেন। চেনা মানুষ হলে তবেই অনুমোদন দিন।")}</p>}
       <Warn>{trouble}</Warn>
       {!done && <div className="stack">{a.status === "pending" ? (no ? [reject, yes] : [yes, reject]) : a.status === "approved" ? reject : yes}</div>}
       {done && door?.local && <Letters again={a.status} />}

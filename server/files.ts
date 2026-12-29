@@ -8,6 +8,8 @@ const PHOTO = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/;
 const VOICE = /^data:(audio\/(?:webm|mp4|ogg|mpeg|aac))(?:;[\w.=, -]+)*;base64,([A-Za-z0-9+/]+=*)$/;
 
 export const fileUrl = (id: string | null) => (id ? `/api/files/${id}` : null);
+/** Any photo, but only for a signed-in admin. */
+export const adminFile = (id: string) => `/api/admin/files/${id}`;
 
 async function keep(ownerId: string, jobId: string | null, type: string, data: Buffer, forAdmins = false) {
   const _id = newId();

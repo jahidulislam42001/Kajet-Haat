@@ -66,7 +66,9 @@ It is at `/admin`, linked from the footer. Admin accounts are separate from cust
 
 The owner is whoever has the address in `SMTP_USER` (or `ADMIN_INBOX`, when that is set). The owner signs up in the same way but is let in right after the code, and no other admin can delete the owner's account.
 
-An admin sees the figures, people, jobs, what the database holds, and a log of what every admin did. They can ban a person with a reason, bring them back, note that a phone number was checked by calling it, stop a job, and delete records. They **cannot** see PINs, home addresses, photos or voice messages of a job, and nobody can delete the log.
+An admin sees the figures, people, jobs, who is in touch with whom, what the database holds, and a log of what every admin did. They can ban a person with a reason and bring them back straight from the list, note that a phone number was checked by calling it, stop a job, and delete records. They see home addresses and the photos of a job too. They **cannot** see PINs, passwords, login codes, or what anybody says in a voice message, and nobody can delete the log.
+
+There is no chat on the site. The Contacts page is made from the bookings: every customer with every worker they booked, how often, when last, and whether they have each other's number. Phone calls happen outside the site, so they cannot be listed.
 
 Emails are sent through a Gmail address. Turn on 2-step verification for it, make an [app password](https://myaccount.google.com/apppasswords), and add `SMTP_USER` (the address) and `SMTP_PASSWORD` (the app password) to the Vercel project, then deploy again. Until then nobody new can become an admin. See `.env.example` for the optional settings.
 
@@ -74,7 +76,7 @@ On your own computer no email is needed: letters are shown on the screen, and a 
 
 ### English and Bangla
 
-The admin pages are in English, and a switch at the top turns them, their messages and their emails into Bangla. Each browser remembers its choice. The public side is in Bangla only.
+The admin pages are in English, and a switch at the top turns them, their messages and their emails into Bangla. The switch beside it turns the admin pages dark. Each browser remembers both choices. The public side is in Bangla only.
 
 Every text there is written once in both languages, side by side: `t("People", "মানুষ")`. A person who is banned, or whose job is stopped, is told the reason, so the ready-made reasons are saved in Bangla and only translated on the admin's screen.
 
