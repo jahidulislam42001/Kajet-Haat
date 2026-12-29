@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Icon } from "./Icons";
-import { MicButton } from "./Voice";
+import { MicButton, Speak } from "./Voice";
 import { AREAS, nearestArea } from "@/lib/areas";
 import { normalizePhone, showPhone, toBnDigits, toEnDigits } from "@/lib/phone";
+import { tooEasy } from "@/lib/pin";
+import { isKnown, signIn, useAct } from "@/lib/store";
 import { bn } from "@/lib/words";
 
 /** A text box with a microphone inside, so nobody has to type. */
@@ -88,50 +90,67 @@ export function Notes({ value, onChange }: { value: number; onChange: React.Disp
   );
 }
 
-/**
- * Phone number, then a code. No message is really sent yet: the code drops in at the top
- * of the screen, marked as a sample. The back end will send a real SMS instead.
- */
-export function PhoneCheck({ onDone }: { onDone: (phone: string) => void }) {
-  const [phone, setPhone] = useState("");
-  const [sent, setSent] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [typed, setTyped] = useState("");
-  const [note, setNote] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+const PIN_WORDS = {
+  pin: ["আপনার গোপন পিন দিন", "এই নম্বরে আগেই নাম লেখানো আছে। আপনার চার সংখ্যার গোপন পিন দিন।"],
+  new: ["৪ সংখ্যার একটা গোপন পিন বানান", "চারটা সংখ্যার একটা গোপন পিন বানান। এটা মনে রাখবেন, কাউকে বলবেন না। পরে এই পিন দিয়েই ঢুকবেন।"],
+  again: ["পিনটা আরেকবার দিন", "একই পিন আরেকবার দিন, যাতে ভুল না হয়।"],
+} as const;
 
-  const send = () => {
-    const p = normalizePhone(phone);
-    if (!p) { setNote("নম্বরটা ঠিক হয়নি। ০১ দিয়ে শুরু, মোট ১১টা সংখ্যা।"); return; }
-    setNote(""); setTyped(""); setCode(""); setSent(p);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCode(String(1000 + Math.floor(Math.random() * 9000))), 1100);
+/**
+ * Phone number, then a secret 4-digit PIN. A new number makes its own PIN, typed twice.
+ * Give a name when the screen has already asked for one; otherwise a new person is asked here.
+ */
+export function PhoneCheck({ name, onDone }: { name?: string; onDone: () => unknown }) {
+  const [at, setAt] = useState<"phone" | "name" | keyof typeof PIN_WORDS>("phone");
+  const [phone, setPhone] = useState("");
+  const [called, setCalled] = useState("");
+  const [typed, setTyped] = useState("");
+  const [first, setFirst] = useState("");
+  const [note, setNote] = useState("");
+  const { act, busy, trouble, clear } = useAct();
+  const go = (to: typeof at, say = "") => { setAt(to); setTyped(""); setNote(say); };
+
+  const look = () => {
+    if (!normalizePhone(phone)) { setNote("নম্বরটা ঠিক হয়নি। ০১ দিয়ে শুরু, মোট ১১টা সংখ্যা।"); return; }
+    void act(async () => { go(await isKnown(phone) ? "pin" : name === undefined ? "name" : "new"); });
+  };
+  const enter = async (pin: string) => {
+    let inside = false;
+    if (await act(async () => { await signIn(phone, pin, name ?? called); inside = true; await onDone(); })) return;
+    go(inside ? "pin" : at === "again" ? "new" : at);
   };
   const type = (v: string) => {
     const d = toEnDigits(v).replace(/\D/g, "").slice(0, 4);
     setTyped(d); setNote("");
-    if (d.length === 4) {
-      if (code && d === code) onDone(sent!);
-      else { setNote("কোড মিলছে না। মেসেজটা আবার দেখুন।"); setTyped(""); }
-    }
+    if (d.length < 4 || busy) return;
+    if (at === "new") { if (tooEasy(d)) go("new", "এই পিন সহজেই ধরা যায়। অন্য ৪টা সংখ্যা দিন।"); else { setFirst(d); go("again"); } }
+    else if (at === "again" && d !== first) go("new", "দুইবার দুই রকম হয়েছে। আবার প্রথম থেকে দিন।");
+    else void enter(d);
   };
+  const warn = (note || trouble) && <p className="warn" role="alert">{note || trouble}</p>;
 
-  if (!sent) return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); send(); }}>
+  if (at === "phone") return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); look(); }}>
       <label className="field"><span>মোবাইল নম্বর</span>
-        <input className="digits" type="tel" inputMode="tel" autoComplete="tel" value={toBnDigits(phone)} onChange={(e) => setPhone(toEnDigits(e.target.value))} placeholder="০১৭১২৩৪৫৬৭৮" /></label>
-      {note && <p className="warn" role="alert">{note}</p>}
-      <button className="btn main">কোড পাঠান</button>
+        <input className="digits" type="tel" inputMode="tel" autoComplete="tel" value={toBnDigits(phone)} onChange={(e) => { setPhone(toEnDigits(e.target.value)); setNote(""); }} placeholder="০১৭১২৩৪৫৬৭৮" /></label>
+      {warn}
+      <button className="btn main" disabled={busy}>{busy ? "দেখছি…" : "এরপর"}</button>
     </form>
   );
+  if (at === "name") return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (called.trim().length > 1) go("new"); }}>
+      <TalkBox label="এই নম্বর নতুন। আপনার নাম কী?" value={called} onChange={setCalled} autoComplete="name" />
+      <button className="btn main" disabled={called.trim().length < 2}>এরপর</button>
+    </form>
+  );
+  const [title, aloud] = PIN_WORDS[at];
   return (
     <div className="stack">
-      {code && <div className="sms" role="status"><b>নমুনা মেসেজ</b><span>কাজের হাট: আপনার কোড <strong>{toBnDigits(code)}</strong></span></div>}
-      <label className="field"><span>{toBnDigits(showPhone(sent))} নম্বরে আসা ৪ সংখ্যার কোড</span>
-        <input className="digits code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus value={toBnDigits(typed)} onChange={(e) => type(e.target.value)} placeholder="––––" /></label>
-      {note && <p className="warn" role="alert">{note}</p>}
-      <button type="button" className="textlink" onClick={() => { setSent(null); setCode(""); setNote(""); }}>নম্বর বদলান</button>
+      <div className="line"><p className="soft">{toBnDigits(showPhone(normalizePhone(phone)!))}</p><Speak text={aloud} /></div>
+      <label className="field"><span>{title}</span>
+        <input key={at} className="digits code" type="password" inputMode="numeric" autoComplete={at === "pin" ? "current-password" : "new-password"} autoFocus readOnly={busy} value={typed} onChange={(e) => type(e.target.value)} placeholder="––––" /></label>
+      {busy ? <p role="status">একটু অপেক্ষা করুন…</p> : warn || (at !== "pin" && <p className="soft">পিনটা মনে রাখবেন। কাউকে বলবেন না।</p>)}
+      <button type="button" className="textlink" disabled={busy} onClick={() => { clear(); go("phone"); }}>নম্বর বদলান</button>
     </div>
   );
 }

@@ -9,7 +9,7 @@ const BACK = ["#dfe9e4", "#e9e4d8", "#dde6ea", "#e6e8e2"];
  * Working men wear a gamcha. The same number always gives the same figure; 1000 and above are women.
  */
 export function Portrait({ look, photo, className }: { look: number; photo?: string | null; className?: string }) {
-  if (photo) return <img src={photo} alt="" className={className} style={{ objectFit: "cover" }} />;
+  if (photo) return <img src={photo} alt="" className={className ? `photo ${className}` : "photo"} />;
   const woman = look >= 1000;
   const n = look % 1000;
   const [skin, skinDark] = SKIN[n % 4];

@@ -1,5 +1,5 @@
 import { toBnDigits } from "./phone.ts";
-import type { Day } from "./store.ts";
+import type { Day } from "./types.ts";
 
 export const DAY: Record<Day, string> = { now: "এখনই", today: "আজকে", tomorrow: "কালকে" };
 /** 1250 -> ১,২৫০ */

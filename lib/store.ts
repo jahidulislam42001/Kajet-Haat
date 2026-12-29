@@ -1,128 +1,146 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { AREAS } from "./areas.ts";
 import type { TradeId } from "./trades.ts";
-import { ASKS, CUSTOMERS, findWorkers, workerById } from "./people.ts";
+import type { Day, Me, Worker, WorkerMe } from "./types.ts";
 
 /**
- * Everything the site remembers. For now it lives in the visitor's own browser.
- * When the back end is built, only the functions in this file need to call it.
+ * The only file through which the screens talk to the server.
+ * Every change goes to the server first; the screen then shows what the server answered.
  */
-export type Day = "now" | "today" | "tomorrow";
-export type Job = {
-  id: string; trade: TradeId; area: string; address: string; day: Day; note: string;
-  voice: string | null; photo: string | null;
-  /** The worker the customer chose. null means "tell everyone nearby". */
-  askedId: string | null;
-  workerId: string | null;
-  status: "open" | "accepted" | "done" | "cancelled";
-  paid: number | null; mood: 1 | 2 | 3 | null; createdAt: number;
-};
-export type Offer = {
-  id: string; trade: TradeId; text: string; name: string; address: string; day: Day; forMe: boolean;
-};
-export type WorkerMe = {
-  trades: TradeId[]; area: string; fee: number; photo: string | null; look: number; on: boolean;
-  offers: Offer[]; active: Offer | null; jobsDone: number; earned: number;
-};
-export type State = {
-  name: string; phone: string | null; area: string; address: string; jobs: Job[]; worker: WorkerMe | null;
+export type State = Omit<Me, "phone"> & {
+  /** null means nobody is signed in on this phone. */
+  phone: string | null;
+  /** The last try to reach the server failed, so this may be old or empty. */
+  offline: boolean;
 };
 
-const KEY = "kajer-haat-1";
-const EMPTY: State = { name: "", phone: null, area: "mirpur", address: "", jobs: [], worker: null };
+const AREA = "kajer-haat-area"; // the area this phone last looked at
+const SIGNED = "kajer-haat-in"; // "somebody signed in here", so other visitors cost no request
+const EMPTY: State = { name: "", phone: null, area: AREAS[0].id, address: "", jobs: [], worker: null, offline: false };
 
-let state: State = EMPTY;
-let loaded = false;
+let state: State | null = null;
+let sent = 0, shown = 0, changing = 0;
 const listeners = new Set<() => void>();
 
-function load() {
-  try { state = { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { state = EMPTY; }
-  loaded = true;
+const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key: string, v: string | null) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* private mode */ } };
+function show(next: State) { state = next; listeners.forEach((f) => f()); }
+
+/** Shows the server's answer, unless a newer one is already on the screen. */
+function put(me: Me | null, ticket: number) {
+  if (ticket < shown) return;
+  shown = ticket;
+  write(SIGNED, me ? "1" : null);
+  const area = read(AREA);
+  show({ ...EMPTY, ...me, area: area && AREAS.some((a) => a.id === area) ? area : me?.area ?? EMPTY.area });
 }
-function subscribe(fn: () => void) {
-  if (!loaded) { load(); queueMicrotask(fn); }
-  listeners.add(fn);
-  const other = (e: StorageEvent) => { if (e.key === KEY || e.key === null) { load(); fn(); } };
-  window.addEventListener("storage", other);
-  return () => { listeners.delete(fn); window.removeEventListener("storage", other); };
-}
-function set(change: Partial<State>) {
-  if (!loaded) load();
-  state = { ...state, ...change };
+
+async function call(method: string, path: string, body?: unknown): Promise<any> {
+  const ticket = ++sent;
+  let r: Response;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // The phone's storage is full. Drop recordings and photos from old jobs and try once more.
-    state = { ...state, jobs: state.jobs.map((j, i) => (i === 0 ? j : { ...j, voice: null, photo: null })) };
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* keep working from memory */ }
+    r = await fetch(`/api/${path}`, { method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+  } catch { throw new Error("ইন্টারনেট পাওয়া যাচ্ছে না। নেট চালু করে আবার চেষ্টা করুন।"); }
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data) {
+    if (data?.error?.code === "signed_out") put(null, ticket);
+    throw new Error(data?.error?.message ?? "এখন কাজ হচ্ছে না। একটু পরে আবার চেষ্টা করুন।");
   }
-  listeners.forEach((f) => f());
+  if ("me" in data) put(data.me, ticket);
+  return data;
+}
+async function change(method: string, path: string, body: unknown = {}) {
+  changing++;
+  try { return await call(method, path, body); } finally { changing--; }
 }
 
-/** null until the browser's saved data has been read, so the page never flashes the wrong thing. */
+/** Asks the server what is new. Waits while a change is on its way, so an old answer never hides it. */
+export async function refresh() {
+  if (changing) return;
+  try { await call("GET", "me"); } catch { show({ ...(state ?? EMPTY), offline: true }); }
+}
+function begin() {
+  write("kajer-haat-1", null); // what the first version of the site kept on the phone
+  if (read(SIGNED)) void refresh(); else put(null, ++sent);
+}
+let begun = false;
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  if (!begun) { begun = true; queueMicrotask(begin); }
+  return () => { listeners.delete(fn); };
+}
+
+/** null until it is known who is using this phone, so the page never flashes the wrong thing. */
 export function useStore(): State | null {
-  return useSyncExternalStore(subscribe, () => (loaded ? state : null), () => null);
+  return useSyncExternalStore(subscribe, () => state, () => null);
 }
 
-const newId = () => Math.random().toString(36).slice(2, 10);
-
-export const setArea = (area: string) => set({ area });
-export const signIn = (name: string, phone: string) => set({ name: name.trim() || state.name, phone });
-export const forgetMe = () => set(EMPTY);
-
-// Customer ---------------------------------------------------------------
-
-export function makeJob(j: Pick<Job, "trade" | "area" | "address" | "day" | "note" | "voice" | "photo" | "askedId">): string {
-  const job: Job = { ...j, id: newId(), workerId: null, status: "open", paid: null, mood: null, createdAt: Date.now() };
-  set({ area: j.area, address: j.address, jobs: [job, ...state.jobs].slice(0, 30) });
-  return job.id;
+/** Keeps a screen up to date while somebody is looking at it. 0 turns it off. */
+export function useLive(ms: number) {
+  useEffect(() => {
+    if (!ms) return;
+    const look = () => { if (document.visibilityState === "visible" && state?.phone) void refresh(); };
+    const t = setInterval(look, ms);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };
+  }, [ms]);
 }
-const change = (id: string, c: Partial<Job>, from: Job["status"][]) =>
-  set({ jobs: state.jobs.map((j) => (j.id === id && from.includes(j.status) ? { ...j, ...c } : j)) });
 
-/** Stands in for the worker pressing "yes" on their own phone. */
-export function sampleSaysYes(id: string) {
-  const j = state.jobs.find((x) => x.id === id);
-  const w = j && (workerById(j.askedId) ?? findWorkers(j.trade, j.area)[0]);
-  if (w) change(id, { status: "accepted", workerId: w.id }, ["open"]);
+/** Runs what a button does: one press at a time, with something to show if it fails. */
+export function useAct() {
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState("");
+  const act = useCallback(async (what: () => Promise<unknown>) => {
+    setBusy(true); setTrouble("");
+    try { await what(); return true; } catch (e) { setTrouble((e as Error).message); return false; } finally { setBusy(false); }
+  }, []);
+  const clear = useCallback(() => setTrouble(""), []);
+  return { act, busy, trouble, clear };
 }
-export const cancelJob = (id: string) => change(id, { status: "cancelled" }, ["open", "accepted"]);
-export const finishJob = (id: string, paid: number) => change(id, { status: "done", paid }, ["accepted"]);
-export const rateJob = (id: string, mood: 1 | 2 | 3) => change(id, { mood }, ["done"]);
 
-// Worker -----------------------------------------------------------------
+/** Workers for one kind of work in one area. list is null while they are on their way. */
+export function useWorkers(trade: TradeId | undefined, area: string | undefined) {
+  const [found, setFound] = useState<{ key: string; list: Worker[] | null; trouble: string }>({ key: "", list: null, trouble: "" });
+  const [again, setAgain] = useState(0);
+  const key = trade && area ? `workers?trade=${trade}&area=${area}` : "";
+  useEffect(() => {
+    if (!key) return;
+    let gone = false;
+    call("GET", key).then((d) => { if (!gone) setFound({ key, list: d.workers, trouble: "" }); }, (e) => { if (!gone) setFound({ key, list: null, trouble: e.message }); });
+    return () => { gone = true; };
+  }, [key, again]);
+  const now = found.key === key ? found : { list: null, trouble: "" };
+  return { list: now.list, trouble: now.trouble, retry: () => { setFound({ key: "", list: null, trouble: "" }); setAgain((n) => n + 1); } };
+}
 
-function sampleOffers(trades: TradeId[], n: number, avoid: string[] = []): Offer[] {
-  const fit = ASKS.filter((a) => trades.includes(a.trade) && !avoid.includes(a.text));
-  return fit.sort(() => Math.random() - 0.5).slice(0, n).map((a, i) => {
-    const c = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
-    return { id: newId(), trade: a.trade, text: a.text, ...c, day: (["now", "today", "tomorrow"] as Day[])[i % 3], forMe: i === 0 };
-  });
-}
-export function becomeWorker(w: Pick<WorkerMe, "trades" | "area" | "fee" | "photo" | "look">) {
-  const old = state.worker;
-  set({
-    area: w.area,
-    worker: { ...w, on: true, offers: sampleOffers(w.trades, 3), active: null, jobsDone: old?.jobsDone ?? 0, earned: old?.earned ?? 0 },
-  });
-}
-const setWorker = (c: Partial<WorkerMe>) => state.worker && set({ worker: { ...state.worker, ...c } });
+export function setArea(area: string) { write(AREA, area); if (state) show({ ...state, area }); }
 
-export function switchWork(on: boolean) {
-  const w = state.worker;
-  if (w) setWorker({ on, offers: on && !w.offers.length && !w.active ? sampleOffers(w.trades, 2) : w.offers });
+// Signing in -----------------------------------------------------------------
+
+/** true when this number already has a PIN. */
+export const isKnown = async (phone: string): Promise<boolean> => (await call("POST", "login/look", { phone })).known;
+export const signIn = (phone: string, pin: string, name?: string) => change("POST", "login", { phone, pin, name });
+export const signOut = () => change("DELETE", "login");
+export const forgetMe = () => change("DELETE", "me");
+
+// Customer -------------------------------------------------------------------
+
+export async function makeJob(j: { trade: TradeId; area: string; address: string; day: Day; note: string; voice: string | null; photo: string | null; askedId: string | null }): Promise<string> {
+  const { id } = await change("POST", "jobs", j);
+  setArea(j.area);
+  return id;
 }
-export const takeOffer = (id: string) => {
-  const o = state.worker?.offers.find((x) => x.id === id);
-  if (o) setWorker({ active: o, offers: state.worker!.offers.filter((x) => x.id !== id) });
-};
-export const refuseOffer = (id: string) => setWorker({ offers: state.worker?.offers.filter((x) => x.id !== id) ?? [] });
-export function finishWork(money: number) {
-  const w = state.worker;
-  if (!w?.active) return;
-  setWorker({
-    active: null, jobsDone: w.jobsDone + 1, earned: w.earned + money,
-    offers: w.offers.length ? w.offers : sampleOffers(w.trades, 2, [w.active.text]),
-  });
-}
-export const giveBackWork = () => setWorker({ active: null });
+export const cancelJob = (id: string) => change("POST", `jobs/${id}/cancel`);
+export const finishJob = (id: string, money: number) => change("POST", `jobs/${id}/finish`, { money });
+export const rateJob = (id: string, mood: 1 | 2 | 3) => change("POST", `jobs/${id}/rate`, { mood });
+
+// Worker ---------------------------------------------------------------------
+
+export const becomeWorker = (w: Pick<WorkerMe, "trades" | "area" | "fee" | "photo" | "look"> & { name: string }) => change("PUT", "worker", w);
+export const switchWork = (on: boolean) => change("PATCH", "worker", { on });
+export const takeOffer = (id: string) => change("POST", `jobs/${id}/take`);
+export const refuseOffer = (id: string) => change("POST", `jobs/${id}/refuse`);
+export const finishWork = (id: string, money: number) => change("POST", `jobs/${id}/earned`, { money });
+export const giveBackWork = (id: string) => change("POST", `jobs/${id}/giveback`);
+export const sawCallOff = (id: string) => change("POST", `jobs/${id}/seen`);

@@ -3,8 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Trade } from "@/lib/trades";
 import { areaById } from "@/lib/areas";
-import { findWorkers, type Worker } from "@/lib/people";
-import { makeJob, signIn, useStore, type Day } from "@/lib/store";
+import { makeJob, useAct, useStore, useWorkers } from "@/lib/store";
+import type { Day, Worker } from "@/lib/types";
 import { bn, DAY, firstName, taka } from "@/lib/words";
 import { Ask } from "@/components/Shell";
 import { AreaPicker, PhoneCheck, PhotoButton, TalkBox } from "@/components/Forms";
@@ -29,6 +29,8 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
   const [picking, setPicking] = useState(false);
   // People who have signed in before skip that question. Decided once, so the steps do not shift underneath them.
   const [steps, setSteps] = useState<Step[]>([]);
+  const { act, busy, trouble } = useAct();
+  const { list } = useWorkers(worker ? undefined : trade.id, area);
 
   useEffect(() => {
     if (!s || steps.length) return;
@@ -45,7 +47,7 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
   const frame = { step: at + 1, of: steps.length, onBack: back };
 
   if (step === "day") return (
-    <Ask {...frame} title="কখন আসবে?" art={worker ? <Portrait look={worker.look} className="ask-face" /> : <Thing id={trade.id} size={84} />}>
+    <Ask {...frame} title="কখন আসবে?" art={worker ? <Portrait look={worker.look} photo={worker.photo} className="ask-face" /> : <Thing id={trade.id} size={84} />}>
       <div className="choices three">
         {(["now", "today", "tomorrow"] as Day[]).map((d) => (
           <button type="button" key={d} className={`choice day-${d}`} onClick={() => { setDay(d); next(); }}><span><Icon name={d} size={34} /></span>{DAY[d]}</button>
@@ -83,23 +85,24 @@ export function Hire({ trade, worker }: { trade: Trade; worker: Worker | null })
     <Ask {...frame} title="আপনার নাম আর নম্বর দিন">
       <TalkBox label="আপনার নাম" value={name} onChange={setName} autoComplete="name" />
       {name.trim().length > 1
-        ? <PhoneCheck onDone={(p) => { signIn(name, p); next(); }} />
+        ? <PhoneCheck name={name} onDone={next} />
         : <p className="soft">নাম দিলে নম্বর দেওয়ার ঘর আসবে।</p>}
       <p className="soft">মিস্ত্রি হ্যাঁ বলার আগে কেউ আপনার নম্বর দেখবে না।</p>
     </Ask>
   );
 
-  const fees = findWorkers(trade.id, area).map((w) => w.fee);
+  const fees = (list ?? []).map((w) => w.fee);
   const [low, high] = [Math.min(...fees), Math.max(...fees)];
-  const price = worker ? taka(worker.fee) : low === high ? taka(low) : `${bn(low)} থেকে ${taka(high)}`;
-  const send = () => router.replace(`/job/${makeJob({ trade: trade.id, area, address: address.trim(), day, note: note.trim(), voice, photo, askedId: worker?.id ?? null })}`);
+  const price = worker ? taka(worker.fee) : !fees.length ? "মিস্ত্রি বলবেন" : low === high ? taka(low) : `${bn(low)} থেকে ${taka(high)}`;
+  const send = () => act(async () => router.replace(`/job/${await makeJob({ trade: trade.id, area, address: address.trim(), day, note: note.trim(), voice, photo, askedId: worker?.id ?? null })}`));
   const aloud = `${who}, ${DAY[day]} আসবেন। ঠিকানা ${areaById(area)?.bn}, ${address}। আসার খরচ ${price}। ঠিক থাকলে নিচের বোতামে চাপ দিন।`;
   return (
-    <Ask {...frame} title="সব ঠিক আছে?" foot={<button type="button" className="btn main" onClick={send}>হ্যাঁ, {worker ? `${who}কে` : ""} ডাকুন</button>}>
+    <Ask {...frame} title="সব ঠিক আছে?" foot={<button type="button" className="btn main" disabled={busy} onClick={send}>{busy ? "খবর পাঠাচ্ছি…" : `হ্যাঁ, ${worker ? `${who}কে ` : ""}ডাকুন`}</button>}>
+      {trouble && <p className="warn" role="alert">{trouble}</p>}
       <div className="ticket" style={{ "--c": trade.color } as React.CSSProperties}>
         <div className="ticket-top">
-          {worker ? <Portrait look={worker.look} /> : <Thing id={trade.id} />}
-          <div><b>{worker?.name ?? "যে আগে পারবেন"}</b><span>{trade.bn}</span></div>
+          {worker ? <Portrait look={worker.look} photo={worker.photo} /> : <Thing id={trade.id} />}
+          <div><b>{worker?.name ?? "যে আগে পারবেন"}{worker?.sample && <span className="tag">নমুনা</span>}</b><span>{trade.bn}</span></div>
           <Speak text={aloud} />
         </div>
         <dl>

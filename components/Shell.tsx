@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/lib/brand";
-import { useStore } from "@/lib/store";
+import { refresh, useStore } from "@/lib/store";
 import { Icon } from "./Icons";
 
 export function Logo() {
@@ -38,6 +38,16 @@ export function Header() {
         </nav>
       </header>
     </>
+  );
+}
+
+/** In place of a page that needs the server, when the server cannot be reached. */
+export function NoNet({ retry = refresh, text }: { retry?: () => unknown; text?: string }) {
+  return (
+    <section className="page narrow empty">
+      <h1>এখন দেখানো যাচ্ছে না</h1><p>{text || "ইন্টারনেট চালু আছে কি না দেখে আবার চেষ্টা করুন।"}</p>
+      <button type="button" className="btn main" onClick={() => void retry()}>আবার চেষ্টা করুন</button>
+    </section>
   );
 }
 

@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { matchTrades, tradeById } from "@/lib/trades";
-import { useStore } from "@/lib/store";
-import { workerById } from "@/lib/people";
+import { useLive, useStore } from "@/lib/store";
 import { DAY, firstName } from "@/lib/words";
 import { MicButton } from "./Voice";
 import { Portrait } from "./Portrait";
@@ -36,12 +35,13 @@ export function HomeAsk() {
 /** Shown on the home page while somebody is on the way. */
 export function OnTheWay() {
   const s = useStore();
+  useLive(s?.jobs.some((x) => x.status === "open") ? 8000 : 0);
   const j = s?.jobs.find((x) => x.status === "accepted" || x.status === "open");
   if (!j) return null;
-  const w = workerById(j.workerId);
+  const w = j.worker;
   return (
     <Link href={`/job/${j.id}`} className="ontheway">
-      {w ? <Portrait look={w.look} className="face" /> : <Thing id={j.trade} size={48} />}
+      {w ? <Portrait look={w.look} photo={w.photo} className="face" /> : <Thing id={j.trade} size={48} />}
       <b>{w ? j.day === "now" ? `${firstName(w.name)} আপনার কাজে আসছেন` : `${firstName(w.name)} ${DAY[j.day]} আসবেন` : `${tradeById(j.trade)!.bn} খুঁজছি`}</b>
       <span>দেখুন <Icon name="back" size={20} /></span>
     </Link>

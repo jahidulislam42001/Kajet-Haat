@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { matchTrades, TRADES } from "../lib/trades.ts";
 import { AREAS, nearestArea } from "../lib/areas.ts";
 import { normalizePhone, showPhone, toBnDigits } from "../lib/phone.ts";
-import { ASKS, findWorkers, WORKERS } from "../lib/people.ts";
+import { findWorkers, WORKERS } from "../lib/people.ts";
+import { tooEasy } from "../lib/pin.ts";
 import { bn, of, taka } from "../lib/words.ts";
 
 test("a spoken sentence finds the right work", () => {
@@ -21,9 +22,9 @@ test("words that mean nothing here find nothing", () => {
   assert.deepEqual(matchTrades(""), []);
   assert.deepEqual(matchTrades("হ্যালো"), []);
 });
-test("every sample request leads to its own trade", () => {
-  for (const a of ASKS) assert.ok(TRADES.some((t) => t.id === a.trade));
-  for (const t of TRADES) assert.ok(ASKS.filter((a) => a.trade === t.id).length >= 2, t.id);
+test("PINs that anybody would guess first are refused", () => {
+  for (const p of ["0000", "7777", "1234", "6789", "7890", "4321", "3210"]) assert.ok(tooEasy(p), p);
+  for (const p of ["2580", "1971", "4096", "1122"]) assert.ok(!tooEasy(p), p);
 });
 test("Bangladeshi mobile numbers are understood however they are typed", () => {
   for (const p of ["01712345678", "০১৭১২৩৪৫৬৭৮", "+880 1712-345678", "8801712345678", "1712345678"])

@@ -1,10 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { tradeById, TRADES, type TradeId } from "@/lib/trades";
 import { areaById } from "@/lib/areas";
-import { WORKERS } from "@/lib/people";
-import { becomeWorker, signIn, useStore } from "@/lib/store";
+import { becomeWorker, useAct, useStore, useWorkers } from "@/lib/store";
 import { bn, firstName, taka } from "@/lib/words";
 import { Ask } from "@/components/Shell";
 import { AreaPicker, PhoneCheck, PhotoButton, TalkBox } from "@/components/Forms";
@@ -26,6 +26,8 @@ export function Join() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [look, setLook] = useState(LOOKS[0]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const { act, busy, trouble } = useAct();
+  const { list } = useWorkers(trades[0], area);
   useEffect(() => { window.scrollTo(0, 0); }, [at]);
   useEffect(() => {
     if (!s || signedIn !== null) return;
@@ -38,7 +40,8 @@ export function Join() {
   const frame = { step: at, of, onBack: () => (at > 1 ? setAt(at - 1) : router.back()) };
   const next = () => setAt(at + 1);
   const toggle = (id: TradeId) => setTrades((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length < 3 ? [...l, id] : l));
-  const near = WORKERS.filter((w) => w.trade === trades[0] && w.area === area).map((w) => w.fee);
+  const near = (list ?? []).map((w) => w.fee);
+  const join = async () => { await becomeWorker({ name: name.trim(), trades, area, fee, photo, look }); router.replace("/work"); };
 
   if (at === 1) return (
     <Ask {...frame} title="আপনি কী কাজ পারেন?" foot={
@@ -51,6 +54,7 @@ export function Join() {
             <Thing id={t.id} /><span>{t.bn}</span>{trades.includes(t.id) && <i><Icon name="check" size={26} /></i>}</button></li>
         ))}
       </ul>
+      {!signedIn && <Link className="textlink" href="/login?to=/work">আগে নাম লিখিয়েছেন? এখানে ঢুকুন</Link>}
     </Ask>
   );
   if (at === 2) return (
@@ -73,9 +77,10 @@ export function Join() {
     </Ask>
   );
   if (at === 5) {
-    const go = () => { if (signedIn) { signIn(name, s.phone!); becomeWorker({ trades, area, fee, photo, look }); router.replace("/work"); } else next(); };
+    const go = () => { if (signedIn) void act(join); else next(); };
     return (
-      <Ask {...frame} title="ক্রেতারা আপনাকে এভাবে দেখবেন" foot={<button type="button" className="btn main" onClick={go}>সুন্দর, এরপর</button>}>
+      <Ask {...frame} title="ক্রেতারা আপনাকে এভাবে দেখবেন" foot={<button type="button" className="btn main" disabled={busy} onClick={go}>{busy ? "একটু অপেক্ষা করুন…" : "সুন্দর, এরপর"}</button>}>
+        {trouble && <p className="warn" role="alert">{trouble}</p>}
         <div className="mycard" style={{ background: tradeById(trades[0])!.color }}>
           <Portrait look={look} photo={photo} />
           <div><b>{name}</b><span>{trades.map((t) => tradeById(t)!.bn).join(", ")}</span><span>{areaById(area)?.bn}, {taka(fee)}</span></div>
@@ -88,8 +93,8 @@ export function Join() {
   }
   return (
     <Ask {...frame} title={`${firstName(name)}, আপনার নম্বর দিন`}>
-      <div className="line mid"><p className="soft">কাজ এলে এই নম্বরে খবর যাবে।</p><Speak text="আপনার মোবাইল নম্বর লিখুন। একটা কোড আসবে, সেই কোড বসালেই কাজ শেষ।" /></div>
-      <PhoneCheck onDone={(p) => { signIn(name, p); becomeWorker({ trades, area, fee, photo, look }); router.replace("/work"); }} />
+      <div className="line mid"><p className="soft">আপনি কাজ নিলে ক্রেতা এই নম্বরে ফোন করবেন।</p><Speak text="আপনার মোবাইল নম্বর লিখুন। তারপর চার সংখ্যার একটা গোপন পিন দিন।" /></div>
+      <PhoneCheck name={name} onDone={join} />
     </Ask>
   );
 }
