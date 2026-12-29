@@ -1,0 +1,122 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { AdminDid, Letter } from "@/lib/admin-types";
+import { reasonToSave } from "@/lib/admin-words";
+import { useAsk, useWords } from "@/lib/admin";
+import { Icon } from "../Icons";
+
+/** A photo, or the first letter of the name. */
+export const Initial = ({ name, photo }: { name: string; photo?: string | null }) =>
+  photo ? <img src={photo} alt="" className="initial photo" /> : <span className="initial" aria-hidden="true">{[...name.trim()][0]}</span>;
+
+export const Mark = ({ tone, children }: { tone?: "bad" | "good" | "wait"; children: React.ReactNode }) => <span className="mark" data-tone={tone}>{children}</span>;
+
+export function Field({ label, note, ...input }: { label: string; note?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return <label className="field"><span>{label}</span><input {...input} />{note && <small className="soft">{note}</small>}</label>;
+}
+export const Warn = ({ children }: { children?: string }) => (children ? <p className="warn" role="alert">{children}</p> : null);
+
+export const Facts = ({ rows }: { rows: [string, React.ReactNode][] }) => (
+  <dl className="facts">{rows.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+);
+
+/** Something could not be fetched. */
+export function Broken({ text, retry }: { text: string; retry: () => unknown }) {
+  const { t } = useWords();
+  return <section className="page narrow empty"><h1>{t("Cannot show this right now", "এখন দেখানো যাচ্ছে না")}</h1><p>{text}</p><button type="button" className="btn main" onClick={() => void retry()}>{t("Try again", "আবার চেষ্টা করুন")}</button></section>;
+}
+
+/** A sheet that slides up on a phone and stands in the middle of a bigger screen. */
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useWords();
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { box.current?.showModal(); }, []);
+  return (
+    <dialog ref={box} className="sheet book" aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
+      <div className="sheet-in">
+        <button type="button" className="round sheet-x" onClick={() => box.current?.close()} aria-label={t("Close", "বন্ধ করুন")}><Icon name="close" /></button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Asks for a reason before something the other person will be told about. They read it in Bangla. */
+export function Why({ title, note, reasons, button, busy, onSend, onBack }: { title: string; note: string; reasons: string[]; button: string; busy: boolean; onSend: (reason: string) => void; onBack: () => void }) {
+  const { t, lang } = useWords();
+  const [text, setText] = useState("");
+  const own = lang === "en" && text.trim().length > 2 && !reasons.includes(text.trim());
+  return (
+    <form className="stack ask-why" onSubmit={(e) => { e.preventDefault(); onSend(reasonToSave(text)); }}>
+      <h3>{title}</h3><p>{note}</p>
+      <div className="chips">{reasons.map((r) => <button type="button" key={r} aria-pressed={text === r} onClick={() => setText(r)}>{r}</button>)}</div>
+      <label className="field"><span>{t("Reason", "কারণ")}</span><textarea rows={2} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Pick one above, or write your own", "ওপর থেকে বেছে নিন, অথবা নিজে লিখুন")} />{own && <small className="soft">They will see this exactly as you write it, so Bangla is easier for them. The ready-made reasons are shown to them in Bangla.</small>}</label>
+      <div className="pair"><button type="button" className="btn plain small" onClick={onBack}>{t("Cancel", "থাক")}</button><button className="btn stop small" disabled={busy || text.trim().length < 3}>{button}</button></div>
+    </form>
+  );
+}
+/** Asks for a few digits to be typed before something that cannot be undone. */
+export function Sure({ title, note, label, right, button, busy, onSend, onBack }: { title: string; note: string; label: string; right: (typed: string) => boolean; button: string; busy: boolean; onSend: (typed: string) => void; onBack: () => void }) {
+  const { t } = useWords();
+  const [text, setText] = useState("");
+  return (
+    <form className="stack ask-why" onSubmit={(e) => { e.preventDefault(); if (right(text)) onSend(text); }}>
+      <h3>{title}</h3><p>{note}</p>
+      <Field label={label} inputMode="numeric" autoComplete="off" maxLength={12} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="pair"><button type="button" className="btn plain small" onClick={onBack}>{t("Cancel", "থাক")}</button><button className="btn stop small" disabled={busy || !right(text)}>{button}</button></div>
+    </form>
+  );
+}
+
+export function Pages({ page, pages, go }: { page: number; pages: number; go: (n: number) => void }) {
+  const { t, num } = useWords();
+  if (pages < 2) return null;
+  return (
+    <nav className="pages" aria-label={t("Pages", "পাতা")}>
+      <button type="button" className="btn plain small" disabled={page < 2} onClick={() => go(page - 1)}>{t("Previous", "আগের পাতা")}</button>
+      <span>{t(`Page ${num(page)} of ${num(pages)}`, `${num(pages)} পাতার ${num(page)} নম্বর`)}</span>
+      <button type="button" className="btn plain small" disabled={page >= pages} onClick={() => go(page + 1)}>{t("Next", "পরের পাতা")}</button>
+    </nav>
+  );
+}
+
+/** Read as a sentence: who, what they did, and to whom. */
+const DID: Record<string, readonly [en: string, bn: string]> = {
+  ban: ["banned", "আটকে দিয়েছেন"], unban: ["unbanned", "আবার চালু করেছেন"], check: ["checked the number of", "নম্বর যাচাই করেছেন"], uncheck: ["undid the number check of", "নম্বর যাচাই তুলে নিয়েছেন"],
+  stop: ["stopped the job", "কাজ বন্ধ করেছেন"], clear: ["deleted from the database:", "ডাটাবেজ থেকে মুছেছেন"],
+  approve: ["approved the admin request of", "অ্যাডমিন বানিয়েছেন"], reject: ["refused the admin request of", "অ্যাডমিন হতে দেননি"], remove: ["took away the admin access of", "অ্যাডমিন থেকে বাদ দিয়েছেন"],
+  "delete person": ["deleted the account of", "অ্যাকাউন্ট মুছে ফেলেছেন"], "delete job": ["deleted the job", "কাজ মুছে ফেলেছেন"], "delete admin": ["deleted the admin account of", "অ্যাডমিন অ্যাকাউন্ট মুছে ফেলেছেন"],
+};
+const BAD = ["ban", "delete", "stop", "clear", "reject", "remove"];
+export function Did({ l }: { l: AdminDid }) {
+  const w = useWords(), { t } = w;
+  const did = DID[l.action] ?? DID[`${l.action} ${l.kind}`] ?? [l.action, l.action];
+  const target = l.kind === "job" && l.about ? w.job(l.about, l.target) : l.kind === "data" ? `${w.shelf(l.about)}, ${t(w.num(l.count), `${w.num(l.count)}টা`)}` : l.target;
+  return (
+    <li className="did" data-tone={BAD.includes(l.action) ? "bad" : undefined}>
+      <p><b>{l.who || t("The Kajer Haat mailbox", "কাজের হাটের ইমেইল")}</b> {t(did[0], `${did[1]}:`)} <b>{target}</b></p>
+      {l.reason && <p>{t("Reason:", "কারণ:")} {w.reason(l.reason)}</p>}
+      <time dateTime={new Date(l.at).toISOString()}>{w.when(l.at)}</time>
+    </li>
+  );
+}
+
+/** On your own computer emails are not sent. They are shown here, so signing up can be tried from start to end. */
+export function Letters({ again }: { again: unknown }) {
+  const { t } = useWords();
+  const { data } = useAsk<{ letters: Letter[] }>(`letters?${encodeURIComponent(String(again))}`);
+  if (!data?.letters.length) return null;
+  return (
+    <aside className="letters">
+      <p className="soft">{t("This is running on your own computer, so emails are not really sent. On the real site these emails would go out:", "এটা আপনার নিজের কম্পিউটারে চলছে, তাই ইমেইল সত্যি যায় না। আসল সাইটে এই ইমেইলগুলো যেত:")}</p>
+      {data.letters.slice(0, 3).map((l) => (
+        <article key={l.at + l.subject}>
+          <small>{l.to}</small><b>{l.subject}</b>
+          {l.lines.map((line) => <p key={line}>{line}</p>)}
+          {l.code && <output>{l.code}</output>}
+          {l.links.length > 0 && <div className="pair">{l.links.map((k) => <a key={k.href} className="btn plain small" href={k.href.replace(/^https?:\/\/[^/]+/, "")}>{k.text}</a>)}</div>}
+        </article>
+      ))}
+    </aside>
+  );
+}

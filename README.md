@@ -1,6 +1,6 @@
 # কাজের হাট (Kajer Haat)
 
-A website where people find plumbers, electricians, painters, cleaners, van drivers and other hands-on workers, and where those workers find jobs. Everything on screen is in Bangla.
+A website where people find plumbers, electricians, painters, cleaners, van drivers and other hands-on workers, and where those workers find jobs. Everything on screen is in Bangla, except the admin pages, which are in English or Bangla.
 
 It is a student project, built to run on free plans: Next.js on Vercel for the site and its server, and MongoDB Atlas for the database.
 
@@ -29,6 +29,10 @@ Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 | Colours and sizes | top of `app/globals.css` |
 | Alpona, jamdani, gamcha and shapla patterns | `public/art/` |
 | The tappable house | `components/House.tsx` |
+| The footer and its links | `components/Foot.tsx` |
+| The words on About us, Feedback and Contact | `app/about`, `app/feedback`, `app/contact` |
+| The admin pages | `app/admin`, `components/admin` |
+| Words the admin pages share, and the ready-made reasons for a ban | `lib/admin-words.ts` |
 
 ## How the back end works
 
@@ -38,6 +42,10 @@ Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 | `server/login.ts` | Phone number and secret PIN, staying signed in, limits on guessing |
 | `server/work.ts` | Workers, bookings, and what each person may see |
 | `server/files.ts` | Photos and voice messages |
+| `server/admin.ts` | Every address under `/api/admin`, and what an admin may do |
+| `server/admins.ts` | Admin accounts: asking for one, approval, signing in, passwords |
+| `server/records.ts` | The admin's view of the database, and deleting from it |
+| `server/mail.ts` | Emails to admins |
 | `server/db.ts` | What is kept in the database |
 | `lib/store.ts` | The only file through which the screens talk to the server |
 
@@ -47,6 +55,26 @@ Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 - A request waits for a yes for 3 hours, or until the end of the chosen day.
 - Screens ask the server for news every few seconds while somebody is looking at them.
 - Photos and voice messages of a job delete themselves after 14 days.
+
+## The admin section
+
+It is at `/admin`, linked from the footer. Admin accounts are separate from customers and workers.
+
+1. Somebody asks to become an admin at `/admin/join` with a name, an email address and a password, and types the 6-digit code that is emailed to them.
+2. The site's own mailbox gets the request, with links to approve or refuse it.
+3. Once approved, they get an email and can sign in.
+
+An admin sees the figures, people, jobs, what the database holds, and a log of what every admin did. They can ban a person with a reason, bring them back, note that a phone number was checked by calling it, stop a job, and delete records. They **cannot** see PINs, home addresses, photos or voice messages of a job, and nobody can delete the log.
+
+Emails are sent through a Gmail address. Turn on 2-step verification for it, make an [app password](https://myaccount.google.com/apppasswords), and add `SMTP_USER` (the address) and `SMTP_PASSWORD` (the app password) to the Vercel project, then deploy again. Until then nobody new can become an admin. See `.env.example` for the optional settings.
+
+On your own computer no email is needed: letters are shown on the screen, and a button signs you in as a demo admin. Neither exists on the real site.
+
+### English and Bangla
+
+The admin pages are in English, and a switch at the top turns them, their messages and their emails into Bangla. Each browser remembers its choice. The public side is in Bangla only.
+
+Every text there is written once in both languages, side by side: `t("People", "মানুষ")`. A person who is banned, or whose job is stopped, is told the reason, so the ready-made reasons are saved in Bangla and only translated on the admin's screen.
 
 ## Sample workers
 
@@ -62,7 +90,7 @@ Without a database people can only look at the sample workers; signing in and ca
 
 ## Not built yet
 
-An admin page, a way to get a forgotten PIN back, proving a phone number by SMS, and notifications while the site is closed.
+The words on About us, Feedback and Contact, a way to get a forgotten PIN back, proving a phone number by SMS, and notifications while the site is closed.
 
 ## Ideas taken from platforms that worked
 

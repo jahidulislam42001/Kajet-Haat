@@ -1,24 +1,33 @@
-/** Every request to /api comes here. The answers are JSON, and every problem has a message in Bangla for the screen. */
-import { ZodError } from "zod";
+/** Every request to /api comes here. The answers are JSON, and every problem has a message for the screen: in Bangla, or in the language an admin chose. */
+import { config, ZodError } from "zod";
 import { connect, File, User, type UserDoc } from "./db.ts";
 import { sendFile } from "./files.ts";
 import { enter, goOut, isKnown, stayIn, whoIs } from "./login.ts";
+import { inLang, t } from "./lang.ts";
 import { badInput, Trouble } from "./trouble.ts";
 import * as work from "./work.ts";
+import { answerAdmin } from "./admin.ts";
+import { langOf } from "../lib/admin-words.ts";
+
+config({ customError: () => "" }); // only messages written here are ever shown, not the ones zod makes up
 
 const BIGGEST = 3_500_000; // a voice message and a photo fit; Vercel itself stops at 4.5 MB
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 
-export async function handle(r: Request): Promise<Response> {
+export function handle(r: Request): Promise<Response> {
+  const admin = new URL(r.url).pathname.startsWith("/api/admin/");
+  return inLang(admin ? langOf(r.headers.get("accept-language")) : "bn", () => safely(r));
+}
+async function safely(r: Request): Promise<Response> {
   try { return await answer(r); } catch (e) {
     if (e instanceof Trouble) return json({ error: { code: e.code, message: e.message } }, e.status);
     if (e instanceof ZodError) {
-      const said = e.issues.map((i) => i.message).find((m) => /[\u0980-\u09FF]/.test(m));
-      return json({ error: { code: "bad_input", message: said ?? badInput().message } }, 400);
+      const said = e.issues.map((i) => i.message).find(Boolean);
+      return json({ error: { code: "bad_input", message: said || badInput().message } }, 400);
     }
     console.error("[api]", r.method, new URL(r.url).pathname, e);
-    return json({ error: { code: "server", message: "আমাদের দিকে একটা সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।" } }, 500);
+    return json({ error: { code: "server", message: t("Something went wrong on our side. Try again a little later.", "আমাদের দিকে একটা সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।") } }, 500);
   }
 }
 
@@ -27,11 +36,11 @@ function sameSiteOnly(r: Request) {
   const origin = r.headers.get("origin");
   if (!origin || r.method === "GET") return;
   const host = URL.canParse(origin) ? new URL(origin).host : "";
-  if (host !== r.headers.get("host") && host !== r.headers.get("x-forwarded-host")) throw new Trouble(403, "other_site", "অন্য ওয়েবসাইট থেকে এটা করা যাবে না।");
+  if (host !== r.headers.get("host") && host !== r.headers.get("x-forwarded-host")) throw new Trouble(403, "other_site", t("This cannot be done from another website.", "অন্য ওয়েবসাইট থেকে এটা করা যাবে না।"));
 }
 async function readBody(r: Request): Promise<any> {
   const text = Number(r.headers.get("content-length") ?? 0) > BIGGEST ? null : await r.text();
-  if (text === null || text.length > BIGGEST) throw new Trouble(413, "too_big", "ছবি বা কথা অনেক বড়। ছোট করে আবার দিন।");
+  if (text === null || text.length > BIGGEST) throw new Trouble(413, "too_big", t("That photo is too big. Try a smaller one.", "ছবি বা কথা অনেক বড়। ছোট করে আবার দিন।"));
   try { const b = JSON.parse(text || "{}"); if (b && typeof b === "object") return b; } catch { /* told below */ }
   throw badInput();
 }
@@ -51,6 +60,10 @@ async function answer(r: Request): Promise<Response> {
   await connect();
   if (at === "GET health") return json({ ok: true });
   const ip = r.headers.get("x-real-ip") ?? r.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+  if (path.startsWith("admin/")) {
+    const a = await answerAdmin(r, path.slice(6), ip, () => readBody(r));
+    return a instanceof Response ? a : json(a.body, 200, a.cookie ? { "set-cookie": a.cookie } : {});
+  }
   if (at === "POST login/look") return json({ known: await isKnown((await readBody(r)).phone, ip) });
   if (at === "POST login") {
     const user = await enter(await readBody(r), ip);
@@ -62,7 +75,7 @@ async function answer(r: Request): Promise<Response> {
   const file = path.match(/^files\/([0-9a-f]{24})$/)?.[1];
   if (file && r.method === "GET") {
     const f = await File.findById(file).lean();
-    if (!f || !(await work.maySee(f.jobId, user))) throw nothing();
+    if (!f || f.forAdmins || !(await work.maySee(f.jobId, user))) throw nothing();
     return sendFile(f, r.headers.get("range"));
   }
   if (at === "GET me") return json({ me: user && (await work.seeMe(user)) });
@@ -91,6 +104,6 @@ async function answer(r: Request): Promise<Response> {
   }
   throw nothing();
 }
-const nothing = () => new Trouble(404, "nothing", "এখানে কিছু নেই।");
+const nothing = () => new Trouble(404, "nothing", t("There is nothing here.", "এখানে কিছু নেই।"));
 /** The person as they are after the change. */
 const fresh = async (u: UserDoc) => work.seeMe((await User.findById(u._id).lean()) ?? u);

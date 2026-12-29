@@ -2,6 +2,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { isDuplicate, Limit, newId, Session, User, type UserDoc } from "./db.ts";
+import { t } from "./lang.ts";
 import { badInput, Trouble } from "./trouble.ts";
 import { normalizePhone, toEnDigits } from "../lib/phone.ts";
 import { tooEasy } from "../lib/pin.ts";
@@ -11,22 +12,22 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const COOKIE = "kh_session";
 const STAY = 180 * DAY; // workers should not have to type their PIN again every week
 
-// The PIN is never stored, only a slow one-way hash of it: scrypt$N$r$p$salt$hash
+// PINs and passwords are never stored, only a slow one-way hash of them: scrypt$N$r$p$salt$hash
 const derive = promisify(scrypt) as (pin: string, salt: Buffer, size: number, o: object) => Promise<Buffer>;
 const cost = (N: number, r: number, p: number) => ({ N, r, p, maxmem: 256 * N * r });
-async function hashPin(pin: string) {
+export async function hashSecret(secret: string) {
   const [N, r, p] = [2 ** 15, 8, 3];
   const salt = randomBytes(16);
-  return ["scrypt", N, r, p, salt.toString("base64"), (await derive(pin, salt, 32, cost(N, r, p))).toString("base64")].join("$");
+  return ["scrypt", N, r, p, salt.toString("base64"), (await derive(secret, salt, 32, cost(N, r, p))).toString("base64")].join("$");
 }
-async function pinFits(pin: string, stored: string) {
+export async function secretFits(secret: string, stored: string) {
   const [, N, r, p, salt, hash] = stored.split("$");
   const want = Buffer.from(hash, "base64");
-  return timingSafeEqual(await derive(pin, Buffer.from(salt, "base64"), want.length, cost(+N, +r, +p)), want);
+  return timingSafeEqual(await derive(secret, Buffer.from(salt, "base64"), want.length, cost(+N, +r, +p)), want);
 }
 
 /** Counts tries in the database, because the server's copies do not share memory. */
-export async function limit(name: string, who: string, max: number, window: number, message = "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।") {
+export async function limit(name: string, who: string, max: number, window: number, message = t("Too many tries. Try again a little later.", "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।")) {
   const slot = Math.floor(Date.now() / window);
   const bump = () => Limit.findOneAndUpdate(
     { _id: `${name}:${who}:${slot}` },
@@ -61,15 +62,17 @@ export async function enter(input: { phone?: unknown; pin?: unknown; name?: unkn
     // Counted before checking, so many guesses at the same moment do not slip through.
     const wait = "অনেকবার ভুল পিন দেওয়া হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।";
     const tries = [await limit("pin", phone, 5, 15 * MINUTE, wait), await limit("pin-day", phone, 20, DAY, wait)];
-    if (!(await pinFits(pin, user.pinHash))) throw new Trouble(401, "wrong_pin", "পিন মিলছে না। আবার দিন।");
+    if (!(await secretFits(pin, user.pinHash))) throw new Trouble(401, "wrong_pin", "পিন মিলছে না। আবার দিন।");
     await Limit.deleteMany({ _id: { $in: tries } });
+    // Said only to somebody who knows the PIN.
+    if (user.bannedAt) throw new Trouble(403, "banned", `এই নম্বর আটকে দেওয়া হয়েছে। কারণ: ${user.banReason}`);
     return user;
   }
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (name.length < 2 || name.length > 60) throw new Trouble(404, "new_number", "এই নম্বর নতুন। আগে আপনার নাম দিন।");
   if (tooEasy(pin)) throw badInput("এই পিন সহজেই ধরা যায়। অন্য ৪টা সংখ্যা দিন।");
   await limit("new", ip, 30, HOUR);
-  const fresh: UserDoc = { _id: newId(), phone, name, pinHash: await hashPin(pin), area: AREAS[0].id, address: "", createdAt: new Date(), worker: null };
+  const fresh: UserDoc = { _id: newId(), phone, name, pinHash: await hashSecret(pin), area: AREAS[0].id, address: "", createdAt: new Date(), worker: null };
   try { await User.create(fresh); }
   catch (e) { if (isDuplicate(e)) throw new Trouble(409, "known_number", "এই নম্বরে আগেই নাম লেখানো আছে। আপনার পিন দিন।"); throw e; }
   return fresh;
@@ -77,11 +80,11 @@ export async function enter(input: { phone?: unknown; pin?: unknown; name?: unkn
 
 // Signed in on this phone ---------------------------------------------------
 
-const sha = (token: string) => createHash("sha256").update(token).digest("hex");
-const tokenIn = (r: Request) => r.headers.get("cookie")?.match(new RegExp(`(?:^|; )${COOKIE}=([\\w-]{43})(?:;|$)`))?.[1];
-function cookie(r: Request, value: string, seconds: number) {
+export const sha = (token: string) => createHash("sha256").update(token).digest("hex");
+export const tokenIn = (r: Request, name = COOKIE) => r.headers.get("cookie")?.match(new RegExp(`(?:^|; )${name}=([\\w-]{43})(?:;|$)`))?.[1];
+export function cookie(r: Request, value: string, seconds: number, name = COOKIE, where = "Path=/; SameSite=Lax") {
   const https = new URL(r.url).protocol === "https:" || r.headers.get("x-forwarded-proto") === "https";
-  return `${COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Lax${https ? "; Secure" : ""}`;
+  return `${name}=${value}; ${where}; Max-Age=${seconds}; HttpOnly${https ? "; Secure" : ""}`;
 }
 
 export async function stayIn(r: Request, userId: string) {
@@ -98,5 +101,6 @@ export async function whoIs(r: Request): Promise<UserDoc | null> {
   const token = tokenIn(r);
   if (!token) return null;
   const s = await Session.findOne({ _id: sha(token), expiresAt: { $gt: new Date() } }).lean();
-  return s ? User.findById(s.userId).lean() : null;
+  const user = s && (await User.findById(s.userId).lean());
+  return user && !user.bannedAt ? user : null;
 }

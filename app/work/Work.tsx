@@ -49,7 +49,7 @@ export function Work() {
 
       <section className="page narrow work-page">
         {trouble && <p className="warn" role="alert">{trouble}</p>}
-        {w.calledOff && <div className="really" role="alert"><p><b>{w.calledOff.name}</b> কাজটা বাতিল করেছেন। আর যেতে হবে না।</p><button type="button" className="btn main small" disabled={busy} onClick={() => act(() => sawCallOff(w.calledOff!.id))}>বুঝেছি</button></div>}
+        {w.calledOff && <div className="really" role="alert"><p>{w.calledOff.stopped ? <>কাজের হাট <b>{w.calledOff.name}</b> নামের ক্রেতার কাজটা বন্ধ করেছে।</> : <><b>{w.calledOff.name}</b> কাজটা বাতিল করেছেন।</>} আর যেতে হবে না।</p><button type="button" className="btn main small" disabled={busy} onClick={() => act(() => sawCallOff(w.calledOff!.id))}>বুঝেছি</button></div>}
         {w.active ? (
           <Active o={w.active} onDone={() => setPaying(true)} onBack={() => act(() => giveBackWork(w.active!.id))} busy={busy} />
         ) : !w.on ? (

@@ -59,7 +59,7 @@ async function shrink(file: File): Promise<string> {
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.72);
 }
-export function PhotoButton({ label, onPhoto, front }: { label: string; onPhoto: (p: string) => void; front?: boolean }) {
+export function PhotoButton({ label, onPhoto, front, sorry = "ছবিটা নেওয়া গেল না। অন্য ছবি দিন।" }: { label: string; onPhoto: (p: string) => void; front?: boolean; sorry?: string }) {
   const [note, setNote] = useState("");
   return (
     <label className="btn plain photo-btn">
@@ -69,7 +69,7 @@ export function PhotoButton({ label, onPhoto, front }: { label: string; onPhoto:
           const f = e.target.files?.[0];
           e.target.value = "";
           if (!f) return;
-          try { onPhoto(await shrink(f)); setNote(""); } catch { setNote("ছবিটা নেওয়া গেল না। অন্য ছবি দিন।"); }
+          try { onPhoto(await shrink(f)); setNote(""); } catch { setNote(sorry); }
         }} />
     </label>
   );

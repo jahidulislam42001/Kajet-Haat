@@ -11,6 +11,7 @@ if (!process.env.MONGODB_URI) {
   const { startMongo } = await import("./mongo.mjs");
   mongo = await startMongo("kajer-haat-db");
   process.env.MONGODB_URI = mongo.getUri("kajer-haat");
+  process.env.KAJER_HAAT_LOCAL = "1"; // the admin page offers a demo admin, and shows emails instead of sending them
   console.log("Database: on this computer (nothing here reaches the real site)");
 }
 const [mode = "dev", ...rest] = process.argv.slice(2);

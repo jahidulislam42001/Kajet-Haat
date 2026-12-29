@@ -28,6 +28,8 @@ export type Job = {
   asked: JobWorker | null;
   worker: JobWorker | null;
   fee: number | null; status: JobStatus; paid: number | null; mood: 1 | 2 | 3 | null; createdAt: number;
+  /** Why an admin stopped it, if one did. */
+  stopped: string | null;
 };
 
 /** A job as the worker sees it. The address and phone number arrive only after the worker says yes. */
@@ -39,6 +41,6 @@ export type WorkerMe = {
   trades: TradeId[]; area: string; fee: number; photo: string | null; look: number; on: boolean;
   offers: Offer[]; active: Offer | null; jobsDone: number; earned: number;
   /** A job this worker was going to, until the customer cancelled it. */
-  calledOff: { id: string; name: string } | null;
+  calledOff: { id: string; name: string; /** by an admin, not by the customer */ stopped: boolean } | null;
 };
 export type Me = { name: string; phone: string; area: string; address: string; jobs: Job[]; worker: WorkerMe | null };

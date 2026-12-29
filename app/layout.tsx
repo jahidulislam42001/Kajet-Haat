@@ -3,6 +3,7 @@ import "@fontsource-variable/anek-bangla/wdth.css";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { ArtDefs } from "@/components/ArtDefs";
+import { Foot } from "@/components/Foot";
 import { Header } from "@/components/Shell";
 
 export const metadata: Metadata = {
@@ -15,10 +16,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="bn">
       <body>
-        <a className="skip" href="#main">মূল অংশে যান</a>
         <ArtDefs />
         <Header />
         <main id="main">{children}</main>
+        <Foot />
       </body>
     </html>
   );

@@ -1,0 +1,182 @@
+/** The admin panel: figures, people, jobs, and a log of what admins did. Everything here needs a signed-in admin. */
+import type { QueryFilter } from "mongoose";
+import { z } from "zod";
+import { AdminLog, File, Job, User, type AdminDoc, type AdminLogDoc, type JobDoc, type UserDoc } from "./db.ts";
+import { fileUrl, sendFile } from "./files.ts";
+import * as admins from "./admins.ts";
+import { says, t } from "./lang.ts";
+import { contains, Look, pageOf, personWords, type Looked } from "./lists.ts";
+import { letters, onThisComputer } from "./mail.ts";
+import * as records from "./records.ts";
+import { tooLate, Trouble } from "./trouble.ts";
+import { ban, forgetMe, passTime, record, removeJobs, stopJob } from "./work.ts";
+import type { AdminDid, AdminJob, AdminPerson, Overview, Page } from "../lib/admin-types.ts";
+import { workerById as sampleById } from "../lib/people.ts";
+
+const DAY = 86_400_000;
+const nothing = () => new Trouble(404, "nothing", t("This is no longer here.", "এটা আর নেই।"));
+
+const Reason = z.object({ reason: z.string().trim().min(3, says("Write the reason.", "কারণটা লিখুন।")).max(300) });
+
+// People -------------------------------------------------------------------------------
+
+const PEOPLE: Record<string, QueryFilter<UserDoc>> = {
+  workers: { worker: { $ne: null } }, customers: { worker: null }, banned: { bannedAt: { $ne: null } }, unchecked: { checkedAt: null, bannedAt: null },
+};
+async function seePeople(users: UserDoc[]): Promise<AdminPerson[]> {
+  const ids = users.map((u) => u._id);
+  const [calls, done, earned] = await Promise.all([
+    Job.aggregate<{ _id: string; n: number }>([{ $match: { customerId: { $in: ids } } }, { $group: { _id: "$customerId", n: { $sum: 1 } } }]),
+    record(ids),
+    Job.aggregate<{ _id: string; n: number }>([{ $match: { workerId: { $in: ids }, status: "done" } }, { $group: { _id: "$workerId", n: { $sum: { $ifNull: ["$got", { $ifNull: ["$paid", 0] }] } } } }]),
+  ]);
+  const called = new Map(calls.map((c) => [c._id, c.n])), money = new Map(earned.map((c) => [c._id, c.n]));
+  return users.map((u) => ({
+    id: u._id, name: u.name, phone: u.phone, area: u.worker?.area ?? u.area, createdAt: u.createdAt.getTime(),
+    banned: u.bannedAt ? { at: u.bannedAt.getTime(), reason: u.banReason ?? "" } : null, checked: Boolean(u.checkedAt), calls: called.get(u._id) ?? 0,
+    worker: u.worker && {
+      trades: u.worker.trades, area: u.worker.area, fee: u.worker.fee, on: u.worker.on, look: u.worker.look, photo: fileUrl(u.worker.photoId),
+      jobs: done.get(u._id)?.jobs ?? 0, happy: done.get(u._id)?.happy ?? 0, earned: money.get(u._id) ?? 0,
+    },
+  }));
+}
+async function people({ q, show, page }: Looked): Promise<Page<AdminPerson>> {
+  const { rows, ...rest } = await pageOf(User, { $and: [PEOPLE[show] ?? {}, q ? { $or: personWords(q) } : {}] }, page);
+  return { ...rest, items: await seePeople(rows) };
+}
+async function changePerson(admin: AdminDoc, id: string, what: string, body: unknown) {
+  const u = await User.findById(id).lean();
+  if (!u) throw nothing();
+  const target = { id, name: u.name };
+  if (what === "ban") {
+    const { reason } = Reason.parse(body);
+    if (!(await ban(u, reason))) throw tooLate(t(`${u.name} is already banned.`, `${u.name} আগে থেকেই আটকানো।`));
+    await admins.note(admin, "ban", "person", target, reason);
+  } else if (what === "unban") {
+    if (!(await User.updateOne({ _id: id, bannedAt: { $ne: null } }, { $set: { bannedAt: null, banReason: "" } })).matchedCount) throw tooLate(t(`${u.name} is not banned.`, `${u.name} আটকানো নেই।`));
+    await admins.note(admin, "unban", "person", target);
+  } else if (what === "check" || what === "uncheck") {
+    const yes = what === "check";
+    const r = await User.updateOne({ _id: id, phone: u.phone, checkedAt: yes ? null : { $ne: null } }, { $set: { checkedAt: yes ? new Date() : null } });
+    if (r.matchedCount) await admins.note(admin, what, "person", target);
+  } else if (what === "delete") {
+    await forgetMe(u);
+    await admins.note(admin, "delete", "person", target);
+    return { gone: true };
+  } else throw nothing();
+  return { item: (await seePeople([(await User.findById(id).lean()) ?? u]))[0] };
+}
+
+// Jobs ---------------------------------------------------------------------------------
+
+const JOBS: Record<string, QueryFilter<JobDoc>> = {
+  waiting: { status: "open" }, going: { status: "accepted" }, done: { status: "done" }, missed: { status: "missed" }, cancelled: { status: "cancelled" },
+  unhappy: { mood: 1 }, sample: { sampleId: { $ne: null } },
+};
+async function seeJobs(jobs: JobDoc[]): Promise<AdminJob[]> {
+  const ids = [...new Set(jobs.flatMap((j) => [j.customerId, j.workerId, j.askedId]).filter((x): x is string => Boolean(x)))];
+  const found = new Map((await User.find({ _id: { $in: ids } }, "name phone").lean()).map((u) => [u._id, u]));
+  return jobs.map((j) => {
+    const c = found.get(j.customerId), w = j.workerId ?? j.askedId, s = sampleById(w), real = w ? found.get(w) : undefined;
+    return {
+      id: j._id, trade: j.trade, area: j.area, day: j.day, note: j.note, status: j.status, createdAt: j.createdAt.getTime(),
+      customer: c ? { id: c._id, name: c.name, phone: c.phone } : null,
+      worker: w ? { id: w, name: s?.name ?? real?.name ?? t("Deleted worker", "মুছে ফেলা মিস্ত্রি"), phone: real?.phone ?? null, sample: Boolean(s), yes: Boolean(j.workerId) } : null,
+      fee: j.fee, paid: j.paid, got: j.got, mood: j.mood, voice: Boolean(j.voiceId), photo: Boolean(j.photoId), stopped: j.stopReason ?? null,
+    };
+  });
+}
+async function jobs({ q, show, page }: Looked): Promise<Page<AdminJob>> {
+  await passTime();
+  const and: QueryFilter<JobDoc>[] = [JOBS[show] ?? {}];
+  if (q) {
+    const who = (await User.find({ $or: personWords(q) }, "_id").limit(500).lean()).map((u) => u._id);
+    and.push({ $or: [{ _id: q }, { note: contains(q) }, { customerName: contains(q) }, { customerId: { $in: who } }, { workerId: { $in: who } }, { askedId: { $in: who } }] });
+  }
+  const { rows, ...rest } = await pageOf(Job, { $and: and }, page);
+  return { ...rest, items: await seeJobs(rows) };
+}
+async function changeJob(admin: AdminDoc, id: string, what: string, body: unknown) {
+  const j = await Job.findById(id).lean();
+  if (!j) throw nothing();
+  const target = { id, name: j.customerName, about: j.trade };
+  if (what === "stop") {
+    const { reason } = Reason.parse(body);
+    if (!(await stopJob(id, reason))) throw tooLate(t("The job is already finished or cancelled.", "কাজটা আগেই শেষ বা বাতিল হয়ে গেছে।"));
+    await admins.note(admin, "stop", "job", target, reason);
+  } else if (what === "delete") {
+    if (!(await removeJobs([id]))) throw tooLate(t("The job is still under way. Stop it first.", "কাজটা এখনো চলছে। আগে বন্ধ করুন।"));
+    await admins.note(admin, "delete", "job", target);
+    return { gone: true };
+  } else throw nothing();
+  return { item: (await seeJobs([(await Job.findById(id).lean()) ?? j]))[0] };
+}
+
+// The log and the first page ---------------------------------------------------------------
+
+const did = (l: AdminLogDoc): AdminDid => ({ id: l._id, who: l.adminId ? l.adminName : "", action: l.action, kind: l.kind, target: l.targetName, about: l.about, count: l.count, reason: l.reason, at: l.createdAt.getTime() });
+async function log({ page }: Looked): Promise<Page<AdminDid>> {
+  const { rows, ...rest } = await pageOf(AdminLog, {}, page);
+  return { ...rest, items: rows.map(did) };
+}
+
+/** Sample workers' jobs are left out of the figures, except where it says so. */
+async function overview(): Promise<Overview> {
+  await passTime();
+  const week = { createdAt: { $gte: new Date(Date.now() - 7 * DAY) } }, real = { sampleId: null };
+  const [n, m, newPeople, newJobs, newLog] = await Promise.all([
+    Promise.all([{}, week, PEOPLE.workers, { "worker.on": true, bannedAt: null }, PEOPLE.unchecked, PEOPLE.banned].map((f) => User.countDocuments(f))),
+    Promise.all([{ ...real, status: "done" }, { ...real, ...week, status: "done" }, { ...real, status: "open" }, { ...real, status: "accepted" }, { ...real, mood: 1 }, { ...real, ...week, status: "missed" }, { ...week, ...JOBS.sample }].map((f) => Job.countDocuments(f as QueryFilter<JobDoc>))),
+    User.find().sort({ createdAt: -1 }).limit(5).lean(), Job.find().sort({ createdAt: -1 }).limit(5).lean(), AdminLog.find().sort({ createdAt: -1 }).limit(5).lean(),
+  ]);
+  const [sum] = await Job.aggregate<{ money: number }>([{ $match: { ...real, status: "done" } }, { $group: { _id: null, money: { $sum: { $ifNull: ["$paid", { $ifNull: ["$got", 0] }] } } } }]);
+  return {
+    people: n[0], newPeople: n[1], workers: n[2], workersOn: n[3], done: m[0], doneThisWeek: m[1], money: sum?.money ?? 0, waiting: m[2], going: m[3],
+    look: { unchecked: n[4], banned: n[5], unhappy: m[4], missed: m[5], sample: m[6] },
+    newest: { people: await seePeople(newPeople), jobs: await seeJobs(newJobs), log: newLog.map(did) },
+  };
+}
+
+// Every address under /api/admin --------------------------------------------------------------
+
+export type Answer = { body: unknown; cookie?: string } | Response;
+export async function answerAdmin(r: Request, path: string, ip: string, readBody: () => Promise<unknown>): Promise<Answer> {
+  const at = `${r.method} ${path}`;
+  const inside = async (a: AdminDoc): Promise<Answer> => ({ body: { me: admins.adminView(a) }, cookie: await admins.stayAdmin(r, a._id) });
+  switch (at) {
+    case "GET door": { const who = await admins.whichAdmin(r); return { body: { ...admins.door(), me: who && admins.adminView(who.admin) } }; }
+    case "POST login": return inside(await admins.enterAdmin(await readBody(), ip));
+    case "POST demo": return inside(await admins.enterDemo());
+    case "POST signup": return { body: await admins.signUp(await readBody(), ip) };
+    case "POST signup/code": return { body: await admins.enterCode(await readBody(), ip) };
+    case "POST request": return { body: await admins.seeRequest(await readBody(), ip) };
+    case "POST request/decide": return { body: await admins.decide(await readBody(), ip) };
+    case "POST forgot": await admins.forgotPassword(await readBody(), ip); return { body: { ok: true } };
+    case "POST password": return inside(await admins.newPassword(await readBody(), ip));
+    case "GET letters": if (!onThisComputer()) throw nothing(); return { body: { letters: letters() } };
+    case "DELETE login": return { body: { me: null }, cookie: await admins.leaveAdmin(r) };
+  }
+
+  const who = await admins.whichAdmin(r);
+  if (!who) throw new Trouble(401, "admin_only", t("Sign in as an admin first.", "আগে অ্যাডমিন হিসেবে ঢুকুন।"));
+  const { admin, session } = who;
+  const look = () => Look.parse(Object.fromEntries(new URL(r.url).searchParams));
+  switch (at) {
+    case "GET overview": return { body: await overview() };
+    case "GET people": return { body: await people(look()) };
+    case "GET jobs": return { body: await jobs(look()) };
+    case "GET log": return { body: await log(look()) };
+    case "GET records": return { body: await records.shelves() };
+    case "PUT me": return { body: { me: admins.adminView(await admins.changeMe(admin, await readBody())) } };
+    case "POST me/password": await admins.changePassword(admin, session, await readBody()); return { body: { ok: true } };
+  }
+  const [, list, id, what] = path.match(/^(people|jobs)\/([0-9a-f]{24})\/(\w+)$/) ?? [];
+  if (list && r.method === "POST") return { body: await (list === "people" ? changePerson : changeJob)(admin, id, what, await readBody()) };
+  const shelf = path.match(/^records\/(\w+)$/)?.[1];
+  if (shelf && r.method === "GET") return { body: await records.see(shelf, look(), admin, session) };
+  if (shelf && r.method === "POST") return { body: { deleted: await records.remove(shelf, await readBody(), admin, session) } };
+  const photo = path.match(/^files\/([0-9a-f]{24})$/)?.[1];
+  const f = photo && r.method === "GET" && (await File.findOne({ _id: photo, forAdmins: true }).lean());
+  if (f) return sendFile(f, r.headers.get("range"));
+  throw nothing();
+}

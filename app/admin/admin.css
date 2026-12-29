@@ -1,0 +1,85 @@
+/* The admin's side is bound like a halkhata, the red cloth ledger every shop opens at Bengali new year. */
+:root { --khata: #7c1f1b; --khata-dark: #5e1512; --page: #fff3dc; }
+.khata { background: var(--khata); gap: 14px; }
+.khata::after { background: url("/art/khata.svg") 50% 0 / 36px 14px repeat-x; }
+.khata nav.five { grid-template-columns: repeat(5, 1fr); }
+.khata nav a { font-size: 14px; }
+.khata nav a[aria-current] { color: var(--khata); box-shadow: inset 0 3px 0 var(--khata); }
+.mine { border-radius: 50%; } .mine .initial { width: 44px; height: 44px; font-size: 21px; } .mine[aria-current] { box-shadow: 0 0 0 3px var(--amber); }
+/* English or Bangla */
+.tongue { flex: none; display: flex; margin-left: auto; border: 1.5px solid rgb(255 243 220 / 0.5); border-radius: 24px; overflow: hidden; }
+.tongue button { min-width: 48px; min-height: 44px; padding: 5px 11px 3px; border: 0; background: none; color: var(--page); font-size: 17px; font-weight: 620; }
+.tongue button[aria-pressed="true"] { background: var(--page); color: var(--khata); } .tongue button:focus-visible { outline-offset: -5px; }
+@media (max-width: 389px) { .khata:has(.mine) .brand b { display: none; } }
+.initial { display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 50%; background: var(--page); color: var(--khata); font-size: 27px; line-height: 1; font-weight: 660; padding-top: 4px; overflow: hidden; }
+img.initial { padding: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The first page: the figures are written on the red cloth itself. */
+.cover { background: var(--khata); color: #fff; }
+.cover-in { max-width: 1160px; margin: 0 auto; padding: 26px var(--edge) 30px; display: grid; gap: 14px; }
+.cover p { color: #f3d9c4; } .cover a { color: #fff; text-underline-offset: 4px; }
+.sums { display: grid; grid-template-columns: 1fr 1fr; min-height: 236px; }
+.sums div { border-top: 1px solid rgb(255 243 220 / 0.32); padding: 14px 12px 16px 0; display: grid; align-content: start; }
+.sums dt { color: #f3d9c4; } .sums dd { font-weight: 450; font-size: 16px; color: #f3d9c4; }
+.sums dd:nth-of-type(1) { font-size: clamp(27px, 7.6vw, 44px); line-height: 1.25; font-weight: 680; font-stretch: 90%; color: #fff; }
+
+.desk { padding-top: 30px; display: grid; gap: 18px; align-content: start; }
+.halves { gap: 40px; }
+.halves section { min-width: 0; display: grid; gap: 8px; align-content: start; } .halves h2 { font-size: 24px; } .halves .line { min-height: 48px; }
+.halves .textlink, .whole { white-space: nowrap; }
+.looks-at :is(a, p) { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.looks-at p { color: var(--soft); } .looks-at a b { color: var(--khata); font-size: 22px; line-height: 1; } .looks-at a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+
+.find { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 16px; border: 1.5px solid #a9b8b6; border-radius: 12px; }
+.find:focus-within { outline: 3px solid #1f74c9; outline-offset: 2px; } .find svg { flex: none; color: var(--soft); }
+.find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 19px; padding: 10px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 44px; padding: 6px 16px 4px; border: 1.5px solid var(--line); border-radius: 22px; background: #fff; font-size: 17px; font-weight: 580; }
+.chips button:hover { border-color: var(--khata); } .chips button[aria-pressed="true"] { background: var(--khata); border-color: var(--khata); color: #fff; }
+.chips small { font-size: 15px; opacity: 0.75; }
+
+/* Ruled lines, as in the book. */
+.ledger { border-top: 1.5px solid var(--khata); } .ledger[data-old] { opacity: 0.55; }
+.ledger li { border-bottom: 1px solid var(--line); }
+.entry { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 4px; border: 0; background: none; text-align: left; text-decoration: none; }
+.entry:hover { background: #fdf6ea; }
+.entry-face { width: 60px; height: 60px; flex: none; border-radius: 10px; overflow: hidden; display: grid; place-items: center; } .entry-face svg { width: 100%; }
+.entry-words { flex: 1 1 180px; min-width: 0; display: grid; line-height: 1.4; } .entry-words b { font-size: 19px; } .entry-words > span { color: var(--soft); font-size: 16.5px; overflow-wrap: anywhere; }
+.entry .turn { color: var(--soft); }
+@media (max-width: 759px) { /* the marks go under the words, the arrow stays at the edge */
+  .entry:has(.turn) { position: relative; padding-right: 36px; } .entry .turn { position: absolute; right: 4px; top: 0; bottom: 0; display: grid; place-items: center; }
+  .entry > :is(.mark, .marks) { margin-left: 74px; }
+}
+.marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.mark { display: inline-block; border-radius: 6px; padding: 2px 10px 0; font-size: 15px; font-weight: 580; background: #e9eeed; color: #3d5155; white-space: nowrap; }
+.mark[data-tone="bad"] { background: #f8e4df; color: #862313; } .mark[data-tone="good"] { background: var(--mint); color: var(--green-dark); } .mark[data-tone="wait"] { background: #fbefd6; color: #6d470c; }
+.none { color: var(--soft); padding: 14px 0; }
+.pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 8px; }
+
+.book { max-height: 92dvh; } .book .sheet-in { position: relative; } .sheet-x { position: absolute; right: 16px; top: 16px; z-index: 1; background: #fff; } .book h2 { padding-right: 60px; }
+.who { display: flex; align-items: center; gap: 16px; min-width: 0; } .who > :first-child { width: 76px; height: 76px; border-radius: 12px; } .who > .initial { border-radius: 50%; }
+.with-mark { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.desk .facts div, .book .facts div, .narrow .facts div { grid-template-columns: 112px 1fr; padding: 9px 0; }
+.doings { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.danger { color: var(--stop); } .btn.danger:hover { border-color: var(--stop); } .textlink.danger { color: var(--stop); justify-self: start; padding-left: 0; }
+.ask-why h3 { padding-right: 60px; font-size: 24px; }
+.pair { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } form .pair .btn:last-child { flex: 1; }
+.field small { font-size: 16px; } .field input[readonly]:not(.code) { background: var(--wash); color: var(--soft); }
+
+.dids { border-top: 1.5px solid var(--khata); } .did { padding: 12px 0 12px 16px; border-bottom: 1px solid var(--line); position: relative; }
+.did::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px; border-radius: 2px; background: #b9c8c5; } .did[data-tone="bad"]::before { background: var(--stop); }
+.did p { overflow-wrap: anywhere; } .did time { color: var(--soft); font-size: 16px; }
+.room { display: grid; gap: 6px; } .room meter { width: 100%; height: 14px; }
+.letters { display: grid; gap: 12px; margin-top: 14px; }
+.letters article { border: 1.5px dashed #a9b8b6; border-radius: 12px; padding: 16px 18px; display: grid; gap: 6px; } .letters small { color: var(--soft); } .letters output { font-size: 30px; font-weight: 680; letter-spacing: 0.16em; }
+.more { border-block: 1px solid var(--line); padding: 14px 0; } .more summary { cursor: pointer; font-weight: 620; } .more form { padding-top: 16px; }
+
+@media (min-width: 760px) {
+  .khata nav a { font-size: 18px; } .khata nav a[aria-current] { color: #fff; box-shadow: none; } .khata nav { margin-left: auto; color: #f3d9c4; } .khata nav + .tongue { margin-left: 0; }
+  .sums { grid-template-columns: repeat(4, auto); justify-content: space-between; min-height: 118px; border-top: 1px solid rgb(255 243 220 / 0.32); }
+  .sums div { border-top: 0; padding-top: 18px; padding-right: 24px; }
+  .halves { grid-template-columns: 1fr 1fr; gap: 48px 56px; }
+  .entry { flex-wrap: nowrap; } .marks { justify-content: flex-end; }
+}
+@media (min-width: 760px) and (max-width: 999px) { .khata nav a .nav-icon { display: none; } .khata nav a { padding-inline: 10px; } }

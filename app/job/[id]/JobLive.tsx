@@ -36,7 +36,7 @@ export function JobLive({ id }: { id: string }) {
   const place = `${j.address}, ${areaById(j.area)?.bn}`;
 
   if (j.status === "cancelled") return (
-    <section className="page narrow empty"><Thing id={j.trade} size={120} /><h1>এই ডাকটা বাতিল হয়েছে</h1><p>দরকার হলে আবার ডাকুন।</p><Link className="btn main" href={`/find/${j.trade}`}>আবার খুঁজুন</Link></section>
+    <section className="page narrow empty"><Thing id={j.trade} size={120} />{j.stopped ? <><h1>কাজের হাট এই ডাকটা বন্ধ করেছে</h1><p>কারণ: {j.stopped}</p></> : <><h1>এই ডাকটা বাতিল হয়েছে</h1><p>দরকার হলে আবার ডাকুন।</p></>}<Link className="btn main" href={`/find/${j.trade}`}>আবার খুঁজুন</Link></section>
   );
 
   if (j.status === "missed") return (

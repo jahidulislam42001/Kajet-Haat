@@ -22,6 +22,7 @@ export function Logo() {
 export function Header() {
   const path = usePathname();
   const s = useStore();
+  if (path.startsWith("/admin")) return null; // admins have their own (components/admin/Frame.tsx)
   const work = s?.worker ? "/work" : "/join";
   const waiting = s?.jobs.filter((j) => j.status === "open" || j.status === "accepted").length ?? 0;
   const links = [
@@ -31,6 +32,7 @@ export function Header() {
   ];
   return (
     <>
+      <a className="skip" href="#main">মূল অংশে যান</a>
       <header className="top">
         <Link href="/" className="brand" aria-label={`${BRAND.name}, হোম`}><Logo /><b>{BRAND.name}</b></Link>
         <nav aria-label="প্রধান মেনু">

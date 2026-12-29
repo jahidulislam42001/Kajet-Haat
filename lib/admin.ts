@@ -1,0 +1,66 @@
+"use client";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { AdminMe } from "./admin-types.ts";
+import { langOf, WORDS, type Lang } from "./admin-words.ts";
+
+let lang: Lang | null = null;
+const speakers = new Set<() => void>();
+const KEY = "kh-admin-lang";
+const langNow = (): Lang => { try { lang ??= langOf(localStorage.getItem(KEY)); } catch { /* private mode */ } return lang ?? "en"; };
+export function setLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* private mode */ } speakers.forEach((f) => f()); }
+/** Everything the admin's side can say, in the chosen language. */
+export const useWords = () => WORDS[useSyncExternalStore((fn) => { speakers.add(fn); return () => { speakers.delete(fn); }; }, langNow, () => "en" as const)];
+const t = (en: string, bn: string) => WORDS[langNow()].t(en, bn);
+
+/** The only file through which the admin's screens talk to the server. */
+export type Door = {
+  me: AdminMe | null;
+  /** Emails work, so new admins can sign up. */
+  mail: boolean;
+  /** Running on somebody's own computer: there is a demo admin, and emails are shown instead of sent. */
+  local: boolean;
+};
+type Seen = { door: Door | null; trouble: string };
+
+let seen: Seen = { door: null, trouble: "" }, begun = false;
+const nothing: Seen = seen;
+const listeners = new Set<() => void>();
+const show = (next: Seen) => { seen = next; listeners.forEach((f) => f()); };
+const setMe = (me: AdminMe | null) => { if (seen.door) show({ door: { ...seen.door, me }, trouble: "" }); };
+
+export async function askAdmin(method: string, path: string, body?: unknown): Promise<any> {
+  let r: Response;
+  try { r = await fetch(`/api/admin/${path}`, { method, headers: { "accept-language": langNow(), ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw new Error(t("No internet. Turn it on and try again.", "ইন্টারনেট পাওয়া যাচ্ছে না। নেট চালু করে আবার চেষ্টা করুন।")); }
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data) {
+    if (data?.error?.code === "admin_only") setMe(null); // signed out, or the access was taken away
+    throw new Error(data?.error?.message ?? t("This is not working right now. Try again a little later.", "এখন কাজ হচ্ছে না। একটু পরে আবার চেষ্টা করুন।"));
+  }
+  if (path !== "door" && "me" in data) setMe(data.me);
+  return data;
+}
+
+export const look = () => askAdmin("GET", "door").then((d: Door) => show({ door: d, trouble: "" }), (e) => show({ door: null, trouble: e.message }));
+/** Who is signed in as an admin in this browser. */
+export function useDoor(): Seen {
+  return useSyncExternalStore((fn) => {
+    listeners.add(fn);
+    if (!begun) { begun = true; queueMicrotask(look); }
+    return () => { listeners.delete(fn); };
+  }, () => seen, () => nothing);
+}
+
+/** Something from the server for one screen. It is null while on its way; an answer to an older question is ignored. Asked again when the language changes. */
+export function useAsk<T>(path: string) {
+  const { lang } = useWords(), key = `${lang} ${path}`;
+  const [got, setGot] = useState<{ key: string; data: T | null; trouble: string }>({ key: "", data: null, trouble: "" });
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    askAdmin("GET", path).then((data) => { if (!gone) setGot({ key, data, trouble: "" }); }, (e) => { if (!gone) setGot({ key, data: null, trouble: e.message }); });
+    return () => { gone = true; };
+  }, [path, key, again]);
+  // While the next page is on its way the last one stays, a little faded.
+  return { data: got.data, trouble: got.key === key ? got.trouble : "", old: got.key !== key, reload: () => setAgain((n) => n + 1) };
+}

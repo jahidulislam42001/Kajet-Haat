@@ -1,0 +1,52 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import type { AdminPerson } from "@/lib/admin-types";
+import { BAN_REASONS } from "@/lib/admin-words";
+import { useWords } from "@/lib/admin";
+import { toEnDigits } from "@/lib/phone";
+import { of } from "@/lib/words";
+import { Facts, Mark, Sure, Why } from "@/components/admin/Bits";
+import { face, PersonLine, typed, work } from "@/components/admin/Lines";
+import { List, type Change } from "@/components/admin/List";
+import { Icon } from "@/components/Icons";
+
+function Person({ p, change, busy }: { p: AdminPerson; change: Change; busy: boolean }) {
+  const words = useWords(), { t, taka, when } = words;
+  const [ask, setAsk] = useState<"ban" | "delete" | null>(null);
+  const end = p.phone.slice(-4), w = p.worker;
+  if (ask === "ban") return (
+    <Why title={t(`Ban ${p.name}?`, `${p.name}কে আটকাবেন?`)} note={t("They will be signed out everywhere and cannot sign in again. If they are a worker, nobody will see them. If a job is under way, the other person will be told. You can undo this later. They will see this reason when they try to sign in.", "সব ফোন থেকে বের হয়ে যাবেন, আর ঢুকতে পারবেন না। মিস্ত্রি হলে কেউ তাকে দেখবে না। চলতি কাজ থাকলে অন্য পক্ষ জেনে যাবেন। পরে আবার চালু করা যাবে। ঢুকতে চাইলে তিনি এই কারণটা দেখবেন।")}
+      reasons={BAN_REASONS.map((r) => t(...r))} button={t("Ban", "আটকে দিন")} busy={busy} onBack={() => setAsk(null)} onSend={(reason) => void change("ban", { reason }).then((ok) => { if (ok) setAsk(null); })} />
+  );
+  if (ask === "delete") return (
+    <Sure title={t(`Delete ${p.name}’s account?`, `${of(p.name)} অ্যাকাউন্ট মুছবেন?`)} note={t("Name, number, address and photo will be deleted for good and cannot be brought back. They can join again if they want to. To keep somebody out, ban them instead.", "নাম, নম্বর, ঠিকানা আর ছবি একেবারে মুছে যাবে, আর ফেরত আসবে না। তিনি চাইলে আবার নাম লেখাতে পারবেন। ঠেকাতে চাইলে মুছবেন না, আটকে দিন।")}
+      label={t(`To confirm, type the last 4 digits of the number: ${end}`, `নিশ্চিত হলে নম্বরের শেষ ৪টা সংখ্যা লিখুন: ${words.digits(end)}`)} right={(typed) => toEnDigits(typed.trim()) === end} button={t("Delete for good", "একেবারে মুছুন")} busy={busy} onBack={() => setAsk(null)} onSend={() => void change("delete")} />
+  );
+  return (
+    <>
+      <div className="who">{face(p)}<div><h2>{p.name}</h2><p>{work(p, words)}</p></div></div>
+      {p.banned && <p className="warn">{t(`Banned since ${when(p.banned.at)}. Reason:`, `${when(p.banned.at)} থেকে আটকানো। কারণ:`)} {words.reason(p.banned.reason)}</p>}
+      <Facts rows={[
+        [t("Number", "নম্বর"), <span key="n" className="with-mark"><span className="whole">{words.phone(p.phone)}</span> {p.checked ? <Mark tone="good">{t("Checked", "যাচাই করা")}</Mark> : <Mark tone="wait">{t("Not checked", "যাচাই হয়নি")}</Mark>}</span>], [t("Area", "এলাকা"), words.area(p.area)],
+        [t("Visit fee", "আসার খরচ"), w && taka(w.fee)], [t("Today", "আজ"), w && (w.on ? t("Working", "কাজে আছেন") : t("Day off", "ছুটিতে"))], [t("Jobs done", "কাজ করেছেন"), w && t(`${words.num(w.jobs)} (${words.many(w.happy, "happy customer", "happy customers")})`, `${words.num(w.jobs)}টা, ${words.num(w.happy)} জন খুশি`)], [t("Earned", "পেয়েছেন"), w && taka(w.earned)],
+        [t("Bookings made", "ডেকেছেন"), t(words.num(p.calls), `${words.num(p.calls)} বার`)], [t("Joined", "যোগ দিয়েছেন"), when(p.createdAt)],
+      ]} />
+      <div className="doings">
+        <a className="btn plain small" href={`tel:${p.phone}`}><Icon name="phone" />{t("Call", "ফোন করুন")}</a>
+        <Link className="btn plain small" href={`/admin/jobs?q=${typed(p.phone)}`}>{t("See jobs", "কাজগুলো দেখুন")}</Link>
+        <button type="button" className="btn plain small" disabled={busy} onClick={() => change(p.checked ? "uncheck" : "check")}>{p.checked ? t("Undo number check", "যাচাই তুলে নিন") : t("I checked the number", "নম্বর যাচাই করেছি")}</button>
+        {p.banned ? <button type="button" className="btn main small" disabled={busy} onClick={() => change("unban")}>{t("Unban", "আবার চালু করুন")}</button>
+          : <button type="button" className="btn plain small danger" onClick={() => setAsk("ban")}>{t("Ban", "আটকে দিন")}</button>}
+        <button type="button" className="btn plain small danger" onClick={() => setAsk("delete")}>{t("Delete", "মুছে ফেলুন")}</button>
+      </div>
+      {!p.checked && !p.banned && <p className="soft">{t("Call the number and talk to them. If it is the right person, press “I checked the number”. Only admins can see this.", "নম্বরে ফোন করে কথা বলুন। মানুষটা ঠিক হলে “নম্বর যাচাই করেছি” চাপুন। এটা শুধু অ্যাডমিনরা দেখবেন।")}</p>}
+    </>
+  );
+}
+export function People() {
+  const { t, num, many } = useWords();
+  const shows: [string, string][] = [["", t("Everyone", "সবাই")], ["workers", t("Workers", "মিস্ত্রি")], ["customers", t("Customers", "ক্রেতা")], ["unchecked", t("Number not checked", "নম্বর যাচাই হয়নি")], ["banned", t("Banned", "আটকানো")]];
+  return <List<AdminPerson> name="people" title={t("People", "মানুষ")} count={(n) => t(many(n, "person", "people"), `${num(n)} জন`)} hint={t("Name or mobile number", "নাম বা মোবাইল নম্বর")} shows={shows} label={(p) => p.name}
+    line={(p) => <PersonLine p={p} />} detail={(p, change, busy) => <Person p={p} change={change} busy={busy} />} />;
+}

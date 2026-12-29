@@ -13,7 +13,7 @@ import { Thing } from "@/components/Thing";
 
 const said = (j: Job) =>
   j.status === "open" ? "উত্তরের অপেক্ষায়" : j.status === "accepted" ? `${DAY[j.day]} আসবেন`
-    : j.status === "cancelled" ? "বাতিল" : j.status === "missed" ? "কেউ আসতে পারেননি" : j.paid ? `${taka(j.paid)} দিয়েছেন` : "শেষ";
+    : j.status === "cancelled" ? (j.stopped ? "কাজের হাট বন্ধ করেছে" : "বাতিল") : j.status === "missed" ? "কেউ আসতে পারেননি" : j.paid ? `${taka(j.paid)} দিয়েছেন` : "শেষ";
 
 export function Mine() {
   const s = useStore();

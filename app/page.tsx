@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
 import { TRADES } from "@/lib/trades";
 import { WORKERS } from "@/lib/people";
 import { House, Skyline } from "@/components/House";
@@ -62,11 +61,6 @@ export default function Home() {
         </div>
         <div className="crew-row" aria-hidden="true">{crew.map((w) => <Portrait key={w.id} look={w.look} />)}</div>
       </section>
-
-      <footer className="foot">
-        <b>{BRAND.name}</b>
-        <p>যাদের নামের পাশে “নমুনা” লেখা, তারা আসল মানুষ নন। শুধু দেখানোর জন্য রাখা।</p>
-      </footer>
     </>
   );
 }

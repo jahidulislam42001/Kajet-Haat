@@ -7,7 +7,7 @@ import { limit } from "./login.ts";
 import { badInput, tooLate, Trouble } from "./trouble.ts";
 import { AREAS } from "../lib/areas.ts";
 import { findWorkers as sampleWorkers, workerById as sampleById } from "../lib/people.ts";
-import { TRADES, type TradeId } from "../lib/trades.ts";
+import { tradeById, TRADES, type TradeId } from "../lib/trades.ts";
 import type { Day, Job as JobView, JobWorker, Me, Offer, Worker } from "../lib/types.ts";
 import { firstName } from "../lib/words.ts";
 
@@ -38,10 +38,10 @@ const sampleList = (trade: TradeId, area: string): Worker[] =>
   samplesOn() ? sampleWorkers(trade, area).map((w) => ({ ...w, photo: null, sample: true })) : [];
 
 /** Working today, does this work, in this area. */
-const fits = (trade: TradeId, area: string) => ({ "worker.on": true, "worker.area": area, "worker.trades": trade });
+const fits = (trade: TradeId, area: string) => ({ bannedAt: null, "worker.on": true, "worker.area": area, "worker.trades": trade });
 const busyOnes = async (ids: string[]) => new Set(await Job.distinct("holder", { holder: { $in: ids } }));
 
-async function record(ids: string[]) {
+export async function record(ids: string[]) {
   const rows = await Job.aggregate<{ _id: string; jobs: number; happy: number }>([
     { $match: { workerId: { $in: ids }, status: "done" } },
     { $group: { _id: "$workerId", jobs: { $sum: 1 }, happy: { $sum: { $cond: [{ $eq: ["$mood", 3] }, 1, 0] } } } },
@@ -68,7 +68,7 @@ export async function oneWorker(id: string | undefined, trade: TradeId): Promise
   if (!id) return null;
   const s = sampleById(id);
   if (s) return samplesOn() && s.trade === trade ? { ...s, photo: null, sample: true } : null;
-  const u = await User.findOne({ _id: String(id), "worker.trades": trade }).lean();
+  const u = await User.findOne({ _id: String(id), "worker.trades": trade, bannedAt: null }).lean();
   return u ? asWorker(u, trade, (await record([u._id])).get(u._id)) : null;
 }
 
@@ -204,14 +204,19 @@ export const sawCallOff = (user: UserDoc, id: string) => Job.updateOne({ _id: id
 
 // What each person sees -------------------------------------------------------------------
 
-export async function seeMe(u: UserDoc): Promise<Me> {
-  const now = Date.now(), mine: QueryFilter<JobDoc> = { customerId: u._id, status: "open" };
+/** What happens by itself as time passes. It is worked out when somebody looks. */
+export async function passTime(whose: QueryFilter<JobDoc> = {}) {
+  const now = Date.now(), waiting: QueryFilter<JobDoc> = { ...whose, status: "open" };
   await Promise.all([
-    Job.updateMany({ ...mine, openUntil: { $lte: new Date(now) } }, { $set: { status: "missed" } }),
+    Job.updateMany({ ...waiting, openUntil: { $lte: new Date(now) } }, { $set: { status: "missed" } }),
     // A sample worker says yes a few seconds after being called.
-    Job.updateMany({ ...mine, sampleId: { $ne: null }, createdAt: { $lte: new Date(now - SAMPLE_THINKS) } },
+    Job.updateMany({ ...waiting, sampleId: { $ne: null }, createdAt: { $lte: new Date(now - SAMPLE_THINKS) } },
       [{ $set: { status: "accepted", workerId: "$sampleId" } }], { updatePipeline: true }),
   ]);
+}
+
+export async function seeMe(u: UserDoc): Promise<Me> {
+  await passTime({ customerId: u._id });
   const [jobs, worker] = await Promise.all([Job.find({ customerId: u._id }).sort({ createdAt: -1 }).limit(30).lean(), u.worker ? seeWork(u) : null]);
   const ids = [...new Set(jobs.flatMap((j) => [j.askedId, j.workerId]).filter((x): x is string => Boolean(x) && !sampleById(x)))];
   const people = new Map((await User.find({ _id: { $in: ids } }).lean()).map((p) => [p._id, p]));
@@ -221,14 +226,14 @@ export async function seeMe(u: UserDoc): Promise<Me> {
     if (s) return { id, name: s.name, look: s.look, photo: null, sample: true, phone: null, gone: false };
     const p = people.get(id);
     if (!p?.worker) return { id, name: "মিস্ত্রি", look: 2, photo: null, sample: false, phone: null, gone: true };
-    return { id, name: p.name, look: p.worker.look, photo: fileUrl(p.worker.photoId), sample: false, phone: phoneToo ? p.phone : null, gone: false };
+    return { id, name: p.name, look: p.worker.look, photo: fileUrl(p.worker.photoId), sample: false, phone: phoneToo ? p.phone : null, gone: Boolean(p.bannedAt) };
   };
   return {
     name: u.name, phone: u.phone, area: u.area, address: u.address, worker,
     jobs: jobs.map((j): JobView => ({
       id: j._id, trade: j.trade, area: j.area, address: j.address, day: dayNow(j), note: j.note, voice: fileUrl(j.voiceId), photo: fileUrl(j.photoId),
       asked: card(j.askedId, false), worker: card(j.workerId, j.status === "accepted"),
-      fee: j.fee, status: j.status, paid: j.paid ?? j.got, mood: j.mood, createdAt: j.createdAt.getTime(),
+      fee: j.fee, status: j.status, paid: j.paid ?? j.got, mood: j.mood, stopped: j.stopReason ?? null, createdAt: j.createdAt.getTime(),
     })),
   };
 }
@@ -253,7 +258,7 @@ async function seeWork(u: UserDoc): Promise<Me["worker"]> {
     trades: w.trades, area: w.area, fee: w.fee, photo: fileUrl(w.photoId), look: w.look, on: w.on,
     offers: offers.map(offer).sort((a, b) => Number(b.forMe) - Number(a.forMe)),
     active: active && { ...offer(active), address: active.address, phone: customer?.phone ?? null },
-    jobsDone: sum?.jobs ?? 0, earned: sum?.earned ?? 0, calledOff: off && { id: off._id, name: off.customerName || "ক্রেতা" },
+    jobsDone: sum?.jobs ?? 0, earned: sum?.earned ?? 0, calledOff: off && { id: off._id, name: off.customerName || "ক্রেতা", stopped: Boolean(off.stopReason) },
   };
 }
 
@@ -266,17 +271,48 @@ export async function maySee(jobId: string | null, u: UserDoc | null) {
   return Boolean(await Job.exists({ $and: [{ _id: jobId }, { $or: who }] }));
 }
 
-/** Removes the person and everything they wrote. Finished jobs stay as bare numbers, so workers keep their record. */
-export async function forgetMe(u: UserDoc) {
+/** Ends everything this person has under way, and tells the people on the other side. */
+async function leaveJobs(u: UserDoc) {
   const held = await Job.findOne({ holder: u._id }).lean();
-  if (held) await giveBackWork(u, held._id);
-  await User.deleteOne({ _id: u._id });
+  if (held) await giveBackWork(u, held._id).catch((e) => { if (!(e instanceof Trouble)) throw e; }); // it may have ended this very moment
   await Promise.all([
-    Session.deleteMany({ userId: u._id }),
-    File.deleteMany({ ownerId: u._id }),
     Job.updateMany({ askedId: u._id, status: "open" }, { $set: { status: "missed" } }),
     Job.updateMany({ customerId: u._id, status: { $in: ["open", "accepted"] } },
       [{ $set: { status: "cancelled", tellWorker: { $ifNull: ["$holder", null] } } }, { $unset: "holder" }], { updatePipeline: true }),
   ]);
-  await Job.updateMany({ customerId: u._id }, { $set: { customerName: "", address: "", note: "", voiceId: null, photoId: null } });
+}
+
+/** Removes the person and everything they wrote. Finished jobs stay as bare numbers, so workers keep their record. */
+export async function forgetMe(u: UserDoc) {
+  await User.deleteOne({ _id: u._id });
+  await leaveJobs(u);
+  await Promise.all([
+    Session.deleteMany({ userId: u._id }),
+    File.deleteMany({ ownerId: u._id }),
+    Job.updateMany({ customerId: u._id }, { $set: { customerName: "", address: "", note: "", voiceId: null, photoId: null } }),
+  ]);
+}
+
+// What an admin can do about it --------------------------------------------------------------
+
+/** Shuts somebody out: signed out everywhere, not shown to customers, and off every job. False when they already were. */
+export async function ban(u: UserDoc, reason: string) {
+  const r = await User.updateOne({ _id: u._id, bannedAt: null }, { $set: { bannedAt: new Date(), banReason: reason } });
+  if (!r.matchedCount) return false;
+  await Session.deleteMany({ userId: u._id });
+  await leaveJobs(u);
+  return true;
+}
+/** Ends a job that is under way. Both people are told, the customer also why. */
+export async function stopJob(id: string, reason: string) {
+  // $literal, so a reason that begins with $ is not taken for the name of a field.
+  const r = await Job.updateOne({ _id: id, status: { $in: ["open", "accepted"] } },
+    [{ $set: { status: "cancelled", stopReason: { $literal: reason }, tellWorker: { $ifNull: ["$holder", null] } } }, { $unset: "holder" }], { updatePipeline: true });
+  return r.matchedCount > 0;
+}
+/** Removes jobs with their photos and voice messages. One that is under way stays: it has to be stopped first. */
+export async function removeJobs(ids: string[]) {
+  const over = (await Job.find({ _id: { $in: ids }, status: { $nin: ["open", "accepted"] } }, "_id").lean()).map((j) => j._id);
+  await Promise.all([Job.deleteMany({ _id: { $in: over } }), File.deleteMany({ jobId: { $in: over } })]);
+  return over.length;
 }
