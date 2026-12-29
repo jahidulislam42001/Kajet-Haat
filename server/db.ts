@@ -55,11 +55,9 @@ export type AdminDoc = {
   role: string; phone: string; photoId: string | null; createdAt: Date; lastSeen: Date | null; lang: Lang;
 };
 export type AdminSessionDoc = { _id: string; adminId: string; createdAt: Date; expiresAt: Date };
-/** A code or link sent by email. Only a one-way hash of it is stored, as the _id. */
+/** A link sent by email, or the ticket of a browser waiting for approval. Only a one-way hash of it is stored, as the _id. */
 export type AdminLinkDoc = {
-  _id: string; kind: "code" | "review" | "password"; adminId: string | null; tries: number; expiresAt: Date;
-  /** What a new admin typed. It becomes an account only after they enter the emailed code. */
-  signup: { email: string; name: string; passwordHash: string; code: string; lang: Lang } | null;
+  _id: string; kind: "review" | "wait" | "password"; adminId: string | null; expiresAt: Date;
 };
 /** Kept without words of our own, so it can be read in either language. `about` is the kind of work or the shelf, `count` how many went at once. */
 export type AdminLogDoc = { _id: string; adminId: string; adminName: string; action: string; kind: string; targetId: string; targetName: string; about: string; count: number; reason: string; createdAt: Date };
@@ -110,8 +108,7 @@ const adminSchema = new Schema<AdminDoc>({
 }, options);
 const adminSessionSchema = new Schema<AdminSessionDoc>({ _id: text, adminId: { ...text, index: true }, createdAt: now, expiresAt: ends }, options);
 const adminLinkSchema = new Schema<AdminLinkDoc>({
-  _id: text, kind: text, adminId: maybe, tries: { type: Number, default: 0 }, expiresAt: ends,
-  signup: { type: new Schema({ email: String, name: String, passwordHash: String, code: String, lang: String }, { _id: false }), default: null },
+  _id: text, kind: text, adminId: maybe, expiresAt: ends,
 }, options);
 const adminLogSchema = new Schema<AdminLogDoc>({
   _id: text, adminId: { type: String, default: "" }, adminName: text, action: text, kind: text, targetId: { type: String, default: "" },

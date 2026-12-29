@@ -60,11 +60,13 @@ Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 
 It is at `/admin`, linked from the footer. Admin accounts are separate from customers and workers.
 
-1. Somebody signs up at `/admin/signup` with a name, an email address and a password, and types the 6-digit code that is emailed to them.
+1. Somebody signs up at `/admin/signup` with their full name, an email address and a password, typed twice.
 2. The owner gets an email about it, with links to approve or refuse the account.
-3. Once approved, they get an email and can log in.
+3. Once approved, the page they signed up on says so, they get an email too, and they can log in.
 
-The owner is whoever has the address in `SMTP_USER` (or `ADMIN_INBOX`, when that is set). The owner signs up in the same way but is let in right after the code, and no other admin can delete the owner's account.
+Nobody checks that the email address really belongs to them, so the owner should approve only somebody who told them about it.
+
+The owner is whoever has the address in `SMTP_USER` (or `ADMIN_INBOX`, when that is set). The owner signs up in the same way and approves it from their own mailbox. No other admin can delete the owner's account.
 
 An admin sees the figures, people, jobs, who is in touch with whom, what the database holds, and a log of what every admin did. They can ban a person with a reason and bring them back straight from the list, note that a phone number was checked by calling it, stop a job, and delete records. They see home addresses and the photos of a job too. They **cannot** see PINs, passwords, login codes, or what anybody says in a voice message, and nobody can delete the log.
 

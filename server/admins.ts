@@ -1,15 +1,15 @@
 /**
  * Who runs the site. An admin account is apart from customers and workers: a name, an email and a password.
  * Anyone may sign up, but the owner gets an email about it, and nobody gets in before the owner says yes. The same
- * emailed link takes the access away again later. The owner's own account needs only the emailed code.
+ * emailed link takes the access away again later. The owner's own account goes the same way, through their own mailbox.
  */
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { Admin, AdminLink, AdminLog, AdminSession, File, isDuplicate, Limit, newId, type AdminDoc } from "./db.ts";
 import { fileUrl, keepPhoto } from "./files.ts";
 import { langNow, says, t } from "./lang.ts";
 import { cookie, hashSecret, limit, secretFits, sha, tokenIn } from "./login.ts";
-import { limitMail, mailReady, needMail, onThisComputer, owner, sendApproved, sendCode, sendPasswordLink, sendRejected, sendReview } from "./mail.ts";
+import { limitMail, mailReady, needMail, onThisComputer, owner, sendApproved, sendPasswordLink, sendRejected, sendReview } from "./mail.ts";
 import { badInput, Trouble } from "./trouble.ts";
 import type { AdminMe } from "../lib/admin-types.ts";
 
@@ -17,7 +17,7 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const COOKIE = "kh_admin", WHERE = "Path=/api/admin; SameSite=Strict";
 const STAY = 7 * DAY;
 
-const Name = z.string().trim().min(2, says("Enter your name.", "আপনার নাম দিন।")).max(60);
+const Name = z.string().trim().min(2, says("Enter your full name.", "আপনার পুরো নাম দিন।")).max(60).transform((s) => s.replace(/\s+/g, " "));
 const Email = z.string().trim().toLowerCase().max(120).pipe(z.email(says("That email does not look right.", "ইমেইলটা ঠিক হয়নি।")));
 const Password = z.string().min(8, says("The password needs at least 8 characters.", "পাসওয়ার্ডে অন্তত ৮টা অক্ষর লাগবে।")).max(200)
   .refine((p) => new Set(p).size > 3 && !/^(?:password|12345678|qwertyui)/i.test(p), says("That password is easy to guess. Choose another.", "এই পাসওয়ার্ড সহজেই ধরা যায়। অন্য একটা দিন।"));
@@ -34,44 +34,40 @@ export const note = (by: AdminDoc | null, action: string, kind: string, target: 
 
 // Getting an account ------------------------------------------------------------
 
-/** Nothing is saved, and nobody is asked, until the emailed code is entered. The answer is the same for every address. */
+/**
+ * Asks the owner. The answer is a ticket, with which the same browser can see later what the owner decided.
+ * Nothing proves here that the email is theirs, so the first one to sign up with it sets the password, and the owner is
+ * told to approve only somebody who said they signed up.
+ */
 export async function signUp(input: unknown, ip: string) {
   needMail();
   const { name, email, password } = z.object({ name: Name, email: Email, password: Password }).parse(input);
   await limitMail(email, ip);
-  const ticket = secret(), code = String(randomInt(1_000_000)).padStart(6, "0");
-  await AdminLink.create({
-    _id: sha(ticket), kind: "code", adminId: null, expiresAt: new Date(Date.now() + 30 * MINUTE),
-    signup: { email, name, passwordHash: await hashSecret(password), code: sha(`${ticket}:${code}`), lang: langNow() },
-  });
-  await sendCode(email, code);
-  return { ticket };
-}
-
-/** The right code proves the address is theirs, so from here on the answer may say what is known about it. */
-export async function enterCode(input: unknown, ip: string): Promise<{ status: "pending" | "rejected" | "exists"; owner?: undefined } | { status: "approved"; owner: AdminDoc }> {
-  const { ticket, code } = z.object({ ticket: Token, code: z.string().regex(/^\d{6}$/, says("The code has 6 digits.", "কোডে ৬টা সংখ্যা লাগবে।")) }).parse(input);
-  await limit("admin-link", ip, 60, 15 * MINUTE);
-  const which = { _id: sha(ticket), kind: "code" as const, expiresAt: { $gt: new Date() } };
-  // Counted before checking, so many guesses at the same moment do not slip through.
-  const row = await AdminLink.findOneAndUpdate({ ...which, tries: { $lt: 5 } }, { $inc: { tries: 1 } }, { returnDocument: "after" }).lean();
-  if (!row?.signup) throw badInput(t("The code has expired, or there were too many wrong tries. Start again from the beginning.", "কোডের মেয়াদ শেষ, অথবা অনেকবার ভুল হয়েছে। আবার প্রথম থেকে শুরু করুন।"));
-  if (row.signup.code !== sha(`${ticket}:${code}`)) throw badInput(t("The code does not match. Look at the newest email.", "কোডটা মিলছে না। সবচেয়ে নতুন ইমেইলটা দেখুন।"));
-  if (!(await AdminLink.findOneAndDelete(which).lean())) throw badInput(t("The code was already used.", "কোডটা আগেই ব্যবহার হয়েছে।"));
-  const { email, name, passwordHash, lang } = row.signup;
-  // Signing up again while waiting corrects a mistake in the name or password. The code came out of the owner's mailbox,
-  // which is where the yes would come from, so the owner does not have to ask themself.
-  const own = email === owner();
-  const save = () => Admin.findOneAndUpdate({ email, status: own ? { $ne: "approved" as const } : "pending" }, { $set: { name, passwordHash, lang, ...(own && { status: "approved" as const }) }, $setOnInsert: { _id: newId(), createdAt: new Date() } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean();
-  let a: AdminDoc | null;
-  try { a = await save(); if (own) return { status: "approved", owner: a! }; } catch (e) { if (!isDuplicate(e)) throw e; a = await Admin.findOne({ email }).lean(); }
-  if (a!.status === "rejected") return { status: "rejected" };
-  if (a!.status === "approved") return { status: "exists" };
+  const old = await Admin.findOne({ email }).lean();
+  const waiting = () => new Trouble(409, "waiting", t("Somebody already signed up with this email, and it is waiting for the owner’s approval.", "এই ইমেইল দিয়ে আগেই সাইন আপ করা হয়েছে। এখন মালিকের অনুমোদনের অপেক্ষায় আছে।"));
+  if (old?.status === "approved") throw new Trouble(409, "exists", t("This email already has an admin account. Press “Log in” above. If you forgot the password, you can set a new one there.", "এই ইমেইলে আগেই অ্যাডমিন অ্যাকাউন্ট আছে। ওপরে “লগ ইন” চাপুন। পাসওয়ার্ড ভুলে গেলে সেখানেই নতুন একটা দেওয়া যাবে।"));
+  // Somebody who signed up with the owner's address and was refused must not keep the owner out.
+  if (old?.status === "rejected" && email !== owner()) throw new Trouble(403, "rejected", t("The owner did not approve this email, so it cannot be used for an admin account.", "মালিক এই ইমেইলের অনুমোদন দেননি, তাই এটা দিয়ে অ্যাডমিন হওয়া যাবে না।"));
+  if (old?.status === "pending" && !(await passwordFits(password, old))) throw waiting();
   await limit("admin-ask", "day", 30, DAY, t("Many people signed up today. Try again tomorrow.", "আজ অনেকে সাইন আপ করেছেন। কালকে আবার চেষ্টা করুন।")); // strangers cannot flood the mailbox
-  const token = secret();
-  await AdminLink.create({ _id: sha(token), kind: "review", adminId: a!._id, expiresAt: new Date(Date.now() + 3650 * DAY) });
-  await sendReview(a!, token);
-  return { status: "pending" };
+  let a = old;
+  if (a?.status !== "pending") {
+    const fresh = { name, passwordHash: await hashSecret(password), lang: langNow(), status: "pending" as const };
+    try { a = await Admin.findOneAndUpdate({ email, status: "rejected" }, { $set: fresh, $setOnInsert: { _id: newId(), createdAt: new Date() } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean(); }
+    catch (e) { if (isDuplicate(e)) throw waiting(); throw e; } // somebody was a moment earlier
+  }
+  const review = secret(), ticket = secret(), adminId = a!._id;
+  await AdminLink.create([{ _id: sha(review), kind: "review", adminId, expiresAt: new Date(Date.now() + 3650 * DAY) }, { _id: sha(ticket), kind: "wait", adminId, expiresAt: new Date(Date.now() + 30 * DAY) }]);
+  // Without the email the owner would never know, so they can start again as if nothing happened.
+  try { await sendReview(a!, review, email === owner()); } catch (e) { if (!old) await removeAdmins([adminId]); throw e; }
+  return { ticket, status: a!.status };
+}
+/** What the owner decided. Null when the ticket is too old, or the account was deleted. */
+export async function seeSignUp(input: unknown, ip: string) {
+  const { ticket } = z.object({ ticket: Token }).parse(input);
+  await limit("admin-wait", ip, 400, 15 * MINUTE);
+  const row = await AdminLink.findOne({ _id: sha(ticket), kind: "wait", expiresAt: { $gt: new Date() } }).lean();
+  return { status: (row && (await Admin.findById(row.adminId).lean())?.status) ?? null };
 }
 
 // Deciding from the mailbox, where nobody is signed in ----------------------------
@@ -83,7 +79,7 @@ async function underReview(token: string, ip: string) {
   if (!a) throw expired();
   return a;
 }
-const asked = (a: AdminDoc) => ({ name: a.name, email: a.email, status: a.status });
+const asked = (a: AdminDoc) => ({ name: a.name, email: a.email, status: a.status, own: a.email === owner() });
 /** Opening the link changes nothing: programs that scan emails open links too. */
 export const seeRequest = async (input: unknown, ip: string) => asked(await underReview(z.object({ token: Token }).parse(input).token, ip));
 export async function decide(input: unknown, ip: string) {
@@ -112,11 +108,12 @@ export async function enterAdmin(input: unknown, ip: string): Promise<AdminDoc> 
   await limit("admin-in-ip", ip, 60, 15 * MINUTE, wait);
   const tries = await limit("admin-in", email, 8, 15 * MINUTE, wait);
   const a = await Admin.findOne({ email }).lean();
-  if (!(await passwordFits(password, a))) throw new Trouble(401, "wrong_password", t("The email or password does not match.", "ইমেইল বা পাসওয়ার্ড মিলছে না।"));
+  if (!(await passwordFits(password, a))) throw new Trouble(401, "wrong_password", t("The email or password does not match. If you have not signed up with this email yet, press “Sign up” first.", "ইমেইল বা পাসওয়ার্ড মিলছে না। এই ইমেইল দিয়ে এখনো সাইন আপ না করে থাকলে আগে “সাইন আপ” চাপুন।"));
   await Limit.deleteOne({ _id: tries });
   // Said only to somebody who knows the password.
-  if (a!.status === "pending") throw new Trouble(403, "pending", t("Your account is still waiting for approval. You will get an email when it is approved.", "আপনার অ্যাকাউন্ট এখনো অনুমোদনের অপেক্ষায়। অনুমোদন হলে ইমেইল পাবেন।"));
-  if (!allowed(a)) throw new Trouble(403, "rejected", t("This account can no longer log in.", "এই অ্যাকাউন্ট দিয়ে আর লগ ইন করা যাবে না।"));
+  if (a!.status === "pending") throw new Trouble(403, "pending", t("The owner has not approved your account yet. You will get an email when that is done, and then you can log in.", "আপনার অ্যাকাউন্ট এখনো অনুমোদনের অপেক্ষায়। মালিক অনুমোদন দিলে ইমেইল পাবেন, তারপর লগ ইন করতে পারবেন।"));
+  if (!allowed(a)) throw new Trouble(403, "rejected", t("The owner has not allowed this account to log in.", "মালিক এই অ্যাকাউন্ট দিয়ে লগ ইন করার অনুমতি দেননি।"));
+  await AdminLink.deleteMany({ adminId: a._id, kind: "wait" }); // they know by now
   return a;
 }
 export async function stayAdmin(r: Request, adminId: string) {

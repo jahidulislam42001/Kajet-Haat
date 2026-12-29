@@ -225,7 +225,7 @@ export async function answerAdmin(r: Request, path: string, ip: string, readBody
     case "POST login": return inside(await admins.enterAdmin(await readBody(), ip));
     case "POST demo": return inside(await admins.enterDemo());
     case "POST signup": return { body: await admins.signUp(await readBody(), ip) };
-    case "POST signup/code": { const { status, owner } = await admins.enterCode(await readBody(), ip); return owner ? inside(owner) : { body: { status } }; }
+    case "POST signup/status": return { body: await admins.seeSignUp(await readBody(), ip) };
     case "POST request": return { body: await admins.seeRequest(await readBody(), ip) };
     case "POST request/decide": return { body: await admins.decide(await readBody(), ip) };
     case "POST forgot": await admins.forgotPassword(await readBody(), ip); return { body: { ok: true } };

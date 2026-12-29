@@ -44,6 +44,11 @@ export function Field({ label, note, ...input }: Asked) {
 }
 export const Warn = ({ children }: { children?: string }) => (children ? <p className="warn" role="alert">{children}</p> : null);
 
+/** Something they have been waiting to hear. */
+export const News = ({ tone, icon, title, children }: { tone: Tone; icon: string; title: string; children: React.ReactNode }) => (
+  <div className="news" data-tone={tone} role="status"><Sign name={icon} size={24} /><div><b>{title}</b><p>{children}</p></div></div>
+);
+
 export const Facts = ({ rows }: { rows: [string, React.ReactNode][] }) => (
   <dl className="facts">{rows.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 );
@@ -144,7 +149,6 @@ export function Letters({ again }: { again: unknown }) {
         <article key={l.at + l.subject}>
           <small>{l.to}</small><b>{l.subject}</b>
           {l.lines.map((line) => <p key={line}>{line}</p>)}
-          {l.code && <output>{l.code}</output>}
           {l.links.length > 0 && <div className="pair">{l.links.map((k) => <a key={k.href} className="btn plain small" href={k.href.replace(/^https?:\/\/[^/]+/, "")}>{k.text}</a>)}</div>}
         </article>
       ))}

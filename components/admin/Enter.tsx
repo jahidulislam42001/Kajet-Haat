@@ -1,14 +1,20 @@
 "use client";
-import { useState } from "react";
-import { askAdmin, useWords, type Door } from "@/lib/admin";
+import { useState, useSyncExternalStore } from "react";
+import { askAdmin, useWaiting, useWords, type Door } from "@/lib/admin";
 import { useAct } from "@/lib/store";
-import { Field, Letters, Warn } from "./Bits";
+import { Field, Letters, News, Warn } from "./Bits";
 import { Ways } from "./Ways";
+
+/** The button in the email about being approved leads here. */
+const fromEmail = () => new URLSearchParams(window.location.search).has("approved");
 
 export function Enter({ door }: { door: Door }) {
   const { t } = useWords();
+  const waiting = useWaiting();
+  const approved = useSyncExternalStore(() => () => {}, fromEmail, () => false) || waiting?.status === "approved";
   const { act, busy, trouble, clear } = useAct();
-  const [email, setEmail] = useState("");
+  const [typed, setEmail] = useState<string | null>(null);
+  const email = typed ?? waiting?.email ?? "";
   const [password, setPassword] = useState("");
   const [forgot, setForgot] = useState(false);
   const [sent, setSent] = useState(0);
@@ -27,6 +33,9 @@ export function Enter({ door }: { door: Door }) {
         </form>
       ) : (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(() => askAdmin("POST", "login", { email, password })); }}>
+          {approved ? <News tone="good" icon="check" title={t("You are approved as an admin", "আপনি অ্যাডমিন হিসেবে অনুমোদন পেয়েছেন")}>{t("Now log in with your email and password.", "এখন নিজের ইমেইল আর পাসওয়ার্ড দিয়ে লগ ইন করুন।")}</News>
+            : waiting?.status === "pending" ? <News tone="wait" icon="clock" title={t("Waiting for approval", "অনুমোদনের অপেক্ষায়")}>{t("The owner has not decided yet. You can log in after they approve.", "মালিক এখনো অনুমোদন দেননি। অনুমোদন দিলে লগ ইন করতে পারবেন।")}</News>
+            : waiting?.status === "rejected" ? <News tone="bad" icon="ban" title={t("Not approved", "অনুমোদন হয়নি")}>{t("The owner did not approve your sign-up.", "মালিক আপনার সাইন আপের অনুমোদন দেননি।")}</News> : null}
           {box}
           <Field label={t("Password", "পাসওয়ার্ড")} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <Warn>{trouble}</Warn>

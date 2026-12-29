@@ -94,8 +94,8 @@ const KINDS: Record<string, Kind<{ _id: string }>> = {
     free: (_, session) => ({ _id: { $ne: session } }), why: () => t("You are logged in with this one right now.", "এখন এটা দিয়েই আপনি ঢুকে আছেন।"),
   }),
   links: kind<AdminLinkDoc>({
-    model: AdminLink, fields: "kind adminId expiresAt", sort: "expiresAt", secret: true, hidden: () => [t("the link or code itself", "লিংক বা কোডটা নিজে")], search: async (_, who) => [{ adminId: { $in: await who() } }], people: (l) => [l.adminId],
-    row: (l, name, w) => ({ title: { code: t("Code to check an email", "ইমেইল যাচাইয়ের কোড"), review: t("Approval link", "অনুমোদনের লিংক"), password: t("New password link", "নতুন পাসওয়ার্ডের লিংক") }[l.kind], lines: [[t("Whose", "কার"), l.adminId && name(l.adminId)], [t("Expires", "মেয়াদ শেষ"), w.when(l.expiresAt)]] }),
+    model: AdminLink, fields: "kind adminId expiresAt", sort: "expiresAt", secret: true, hidden: () => [t("the link itself", "লিংকটা নিজে")], search: async (_, who) => [{ adminId: { $in: await who() } }], people: (l) => [l.adminId],
+    row: (l, name, w) => ({ title: { wait: t("Waiting for approval in a browser", "ব্রাউজারে অনুমোদনের অপেক্ষা"), review: t("Approval link", "অনুমোদনের লিংক"), password: t("New password link", "নতুন পাসওয়ার্ডের লিংক") }[l.kind], lines: [[t("Whose", "কার"), l.adminId && name(l.adminId)], [t("Expires", "মেয়াদ শেষ"), w.when(l.expiresAt)]] }),
     free: () => ({ kind: { $ne: "review" } }), why: () => t("This link can take the admin access away from the mailbox. It goes when the admin is deleted.", "এই লিংক দিয়েই ইমেইল থেকে অ্যাডমিন বাদ দেওয়া যায়। অ্যাডমিন মুছলে এটাও মুছে যাবে।"),
   }),
 };

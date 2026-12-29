@@ -40,7 +40,7 @@ export async function limitMail(email: string, ip: string) {
   await limit("mail-ip", ip, 60, HOUR, wait);
 }
 
-type Text = { subject: string; title: string; lines: string[]; facts?: string[]; code?: string; links?: { text: string; path: string }[]; end: string };
+type Text = { subject: string; title: string; lines: string[]; facts?: string[]; links?: { text: string; path: string }[]; end: string };
 
 const shared = globalThis as unknown as { kajerHaatLetters?: Letter[] };
 /** The last few letters that were not really sent. */
@@ -53,7 +53,6 @@ function html(t: Text, links: { text: string; href: string }[], { lang, brand }:
 <div style="max-width:500px;margin:0 auto;background:#fff;border-top:10px solid #1c2b52;padding:28px">
 ${p(brand, "font-weight:700;color:#1c2b52")}<h1 style="margin:0 0 12px;font-size:25px;line-height:1.35">${esc(t.title)}</h1>
 ${t.lines.map((l) => p(esc(l))).join("")}${t.facts ? p(t.facts.map(esc).join("<br>"), "background:#f1f5f4;padding:14px 16px") : ""}
-${t.code ? p(t.code, "font-size:34px;font-weight:700;letter-spacing:.2em") : ""}
 ${links.map((l, i) => `<a href="${l.href}" style="display:inline-block;margin:0 8px 14px 0;padding:12px 24px;border:1px solid #0b5d4b;border-radius:10px;text-decoration:none;font-weight:700;${i ? "color:#0b5d4b" : "background:#0b5d4b;color:#fff"}">${l.text}</a>`).join("")}
 ${p(esc(t.end), "color:#52666a;font-size:15px")}</div></body></html>`;
 }
@@ -63,7 +62,7 @@ async function send(to: string, lang: Lang, write: (w: Words) => Text) {
   const links = (letter.links ?? []).map((l) => ({ text: l.text, href: siteUrl() + l.path }));
   if (!realMail()) {
     needMail();
-    letters().unshift({ to, subject: letter.subject, lines: [...letter.lines, ...(letter.facts ?? [])], code: letter.code ?? null, links, at: Date.now() });
+    letters().unshift({ to, subject: letter.subject, lines: [...letter.lines, ...(letter.facts ?? [])], links, at: Date.now() });
     letters().splice(8);
     return;
   }
@@ -74,7 +73,7 @@ async function send(to: string, lang: Lang, write: (w: Words) => Text) {
       connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12_000,
     }).sendMail({
       from: { name: w.brand, address: user() }, to: { name: "", address: to }, subject: letter.subject, html: html(letter, links, w),
-      text: [letter.title, ...letter.lines, ...(letter.facts ?? []), letter.code, ...links.map((l) => `${l.text}: ${l.href}`), letter.end].filter(Boolean).join("\n\n"),
+      text: [letter.title, ...letter.lines, ...(letter.facts ?? []), ...links.map((l) => `${l.text}: ${l.href}`), letter.end].filter(Boolean).join("\n\n"),
     });
   } catch (e) {
     const { code, responseCode } = e as { code?: string; responseCode?: number };
@@ -86,22 +85,19 @@ async function send(to: string, lang: Lang, write: (w: Words) => Text) {
 // The letters. What a visitor typed goes only to the site's own inbox, so signing up cannot be used to send spam.
 // Each is in the language of the person who reads it: `lang` says which, when that is not the one who is asking.
 
-export const sendCode = (to: string, code: string) => send(to, langNow(), ({ t, brand }) => ({
-  subject: t(`${code} is your ${brand} code`, `${code} আপনার কাজের হাট কোড`), title: t("Your code", "আপনার কোড"), code,
-  lines: [t("Enter this code on the sign-up page. It shows that this email is yours.", "সাইন আপের পাতায় এই কোডটা বসান। এতে বোঝা যাবে ইমেইলটা আপনারই।")],
-  end: t("The code works for 30 minutes. If you did not ask for it, ignore this email and do not give the code to anyone.", "কোডটা ৩০ মিনিট চলবে। আপনি না চেয়ে থাকলে এই ইমেইল ভুলে যান, কোডটা কাউকে দেবেন না।"),
-}));
 /** Links carry their secret after the #, which browsers do not send, so it never lands in a server's log. */
-export const sendReview = (who: { name: string; email: string }, token: string) => send(owner(), "en", ({ t }) => ({
-  subject: t("New admin: approve or refuse", "নতুন অ্যাডমিন: অনুমোদন দিন বা ফিরিয়ে দিন"), title: t("Somebody signed up as an admin", "একজন অ্যাডমিন হিসেবে সাইন আপ করেছেন"),
-  lines: [t("They have proved that this email is theirs. As an admin they can see people’s names and numbers, and can ban and delete them. Approve only somebody you know.", "ইনি নিজের ইমেইল যাচাই করেছেন। অ্যাডমিন হলে মানুষের নাম আর নম্বর দেখতে পাবেন, কাউকে আটকাতে বা মুছতে পারবেন। চেনা মানুষ হলে তবেই অনুমোদন দিন।")],
+export const sendReview = (who: { name: string; email: string }, token: string, own: boolean) => send(owner(), "en", ({ t }) => ({
+  subject: own ? t("Is this you? Approve your admin account", "আপনিই তো? নিজের অ্যাডমিন অ্যাকাউন্ট অনুমোদন করুন") : t(`${who.name} wants to be an admin: approve or refuse`, `${who.name} অ্যাডমিন হতে চান: অনুমোদন দিন বা ফিরিয়ে দিন`),
+  title: own ? t("Somebody signed up with your own email", "আপনার নিজের ইমেইল দিয়ে সাইন আপ করা হয়েছে") : t("Somebody signed up as an admin", "একজন অ্যাডমিন হিসেবে সাইন আপ করেছেন"),
+  lines: [own ? t("If it was you, just now, press Approve. If it was not you, press Refuse.", "এইমাত্র আপনি নিজে করে থাকলে অনুমোদন দিন। আপনি না হলে ফিরিয়ে দিন।")
+    : t("Approve only if this person told you that they signed up. The site has not checked that the email is really theirs. Admins can see people’s names, numbers and home addresses, and can ban and delete them.", "ইনি নিজে আপনাকে সাইন আপ করার কথা জানালে তবেই অনুমোদন দিন। ইমেইলটা সত্যিই তার কি না, সাইট তা যাচাই করেনি। অ্যাডমিন মানুষের নাম, নম্বর আর বাসার ঠিকানা দেখতে পান, কাউকে আটকাতে বা মুছতে পারেন।")],
   facts: [`${t("Name", "নাম")}: ${who.name}`, `${t("Email", "ইমেইল")}: ${who.email}`],
   links: [{ text: t("Approve", "অনুমোদন দিন"), path: `/admin/request?do=yes#${token}` }, { text: t("Refuse", "ফিরিয়ে দিন"), path: `/admin/request?do=no#${token}` }],
   end: t("You will be asked once more after you press. Keep this email: the same link can take the admin access away later. Do not forward it.", "চাপ দিলে আরেকবার জিজ্ঞেস করা হবে। ইমেইলটা রেখে দিন, পরে এই লিংক দিয়েই অ্যাডমিন বাদ দিতে পারবেন। কাউকে ফরোয়ার্ড করবেন না।"),
 }));
 export const sendApproved = (to: string, lang: Lang) => send(to, lang, ({ t, brand }) => ({
-  subject: t(`You are now a ${brand} admin`, "আপনি এখন কাজের হাটের অ্যাডমিন"), title: t("You have been approved", "আপনার অনুমোদন হয়েছে"), lines: [t("You can now log in with your email and password.", "নিজের ইমেইল আর পাসওয়ার্ড দিয়ে এখন লগ ইন করতে পারবেন।")],
-  links: [{ text: t("Go to the admin page", "অ্যাডমিন পাতায় যান"), path: "/admin" }], end: t("If you forget your password, press “I forgot my password” on the log-in page.", "পাসওয়ার্ড ভুলে গেলে লগ ইন পাতায় “পাসওয়ার্ড ভুলে গেছি” লেখায় চাপ দিন।"),
+  subject: t(`You are approved as a ${brand} admin`, "আপনি এখন কাজের হাটের অ্যাডমিন"), title: t("You are approved as an admin", "আপনি অ্যাডমিন হিসেবে অনুমোদন পেয়েছেন"), lines: [t("Now log in with your email and the password you chose.", "নিজের ইমেইল আর যে পাসওয়ার্ড দিয়েছিলেন, তা দিয়ে এখন লগ ইন করুন।")],
+  links: [{ text: t("Log in", "লগ ইন"), path: "/admin?approved=yes" }], end: t("If you did not sign up, reply to this email so that the owner can remove the account.", "আপনি সাইন আপ না করে থাকলে এই ইমেইলের উত্তরে জানান, মালিক অ্যাকাউন্টটা বাদ দেবেন।"),
 }));
 export const sendRejected = (to: string, lang: Lang) => send(to, lang, ({ t, brand }) => ({
   subject: t(`Your ${brand} admin account`, "কাজের হাটের অ্যাডমিন অ্যাকাউন্ট"), title: t("Not approved", "অনুমোদন হয়নি"), lines: [t("The admin account you signed up for was not approved.", "আপনার অ্যাডমিন অ্যাকাউন্টের অনুমোদন হয়নি।")],

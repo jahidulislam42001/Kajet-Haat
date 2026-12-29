@@ -40,7 +40,7 @@ let seen: Seen = { door: null, trouble: "" }, begun = false;
 const nothing: Seen = seen;
 const listeners = new Set<() => void>();
 const show = (next: Seen) => { seen = next; listeners.forEach((f) => f()); };
-const setMe = (me: AdminMe | null) => { if (seen.door) show({ door: { ...seen.door, me }, trouble: "" }); };
+const setMe = (me: AdminMe | null) => { if (me) setWaiting(null); if (seen.door) show({ door: { ...seen.door, me }, trouble: "" }); };
 
 export async function askAdmin(method: string, path: string, body?: unknown): Promise<any> {
   let r: Response;
@@ -63,6 +63,39 @@ export function useDoor(): Seen {
     if (!begun) { begun = true; queueMicrotask(look); }
     return () => { listeners.delete(fn); };
   }, () => seen, () => nothing);
+}
+
+/** Kept by the browser somebody signed up in, so that it can tell them what the owner decided. Gone once they are in. */
+export type Waiting = { ticket: string; email: string; status: "pending" | "approved" | "rejected" };
+const WAIT = "kh-admin-waiting", ASK_EVERY = 10_000;
+let waiting: Waiting | null | undefined;
+const watchers = new Set<() => void>();
+const waitingNow = (): Waiting | null => {
+  if (waiting === undefined) { waiting = null; try { const w = JSON.parse(localStorage.getItem(WAIT) ?? "null"); if (w?.ticket && w.email) waiting = w; } catch { /* private mode */ } }
+  return waiting ?? null;
+};
+export function setWaiting(next: Waiting | null) {
+  waiting = next;
+  try { if (next) localStorage.setItem(WAIT, JSON.stringify(next)); else localStorage.removeItem(WAIT); } catch { /* private mode */ }
+  watchers.forEach((f) => f());
+}
+/** The sign-up made in this browser, if there is one. While the owner has not decided, it asks again every few seconds. */
+export function useWaiting(): Waiting | null {
+  const w = useSyncExternalStore((fn) => { watchers.add(fn); return () => { watchers.delete(fn); }; }, waitingNow, () => null);
+  const ticket = w?.ticket;
+  useEffect(() => {
+    if (!ticket) return;
+    const ask = () => askAdmin("POST", "signup/status", { ticket }).then(({ status }) => {
+      const now = waitingNow();
+      if (now?.ticket === ticket && now.status !== status) setWaiting(status && { ...now, status });
+    }, () => { /* asked again in a moment */ });
+    const again = () => { if (document.visibilityState === "visible" && waitingNow()?.status === "pending") void ask(); };
+    void ask();
+    const timer = setInterval(again, ASK_EVERY);
+    document.addEventListener("visibilitychange", again);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", again); };
+  }, [ticket]);
+  return w;
 }
 
 /** Something from the server for one screen. It is null while on its way; an answer to an older question is ignored. Asked again when the language changes. */

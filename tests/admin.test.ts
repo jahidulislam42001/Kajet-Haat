@@ -1,5 +1,6 @@
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import nodemailer from "nodemailer";
 import { startMongo } from "../scripts/mongo.mjs";
 import { Admin, AdminLink, AdminLog, AdminSession, connect, disconnect, File, HiddenSample, Job, Limit, newId, Session, User } from "../server/db.ts";
 import { handle } from "../server/api.ts";
@@ -47,11 +48,10 @@ async function worker(name: string, more: object = {}) {
 const JOB = { trade: "plumber", area: "mirpur", address: "গোপন বাসা ১২, রোড ৫", day: "now", note: "কল থেকে পানি পড়ে", voice: null, photo: null, askedId: null };
 const secretOf = (i = 0) => letters()[0].links[i].href.split("#")[1];
 
-/** Signs up, enters the emailed code, and is approved from the mailbox. */
+/** Signs up, and is approved from the owner's mailbox. */
 async function admin(name = "নাদিয়া", email = `a${++n}@example.com`) {
   const b = browser();
-  const { ticket } = (await b.ask("POST", "admin/signup", { name, email, password: PASSWORD })).body;
-  assert.equal((await b.ask("POST", "admin/signup/code", { ticket, code: letters()[0].code })).body.status, "pending");
+  assert.equal((await b.ask("POST", "admin/signup", { name, email, password: PASSWORD })).body.status, "pending");
   const review = secretOf();
   assert.equal((await browser().ask("POST", "admin/request/decide", { token: review, yes: true })).body.status, "approved");
   const r = await b.ask("POST", "admin/login", { email, password: PASSWORD });
@@ -59,47 +59,89 @@ async function admin(name = "নাদিয়া", email = `a${++n}@example.co
   return { ...b, email, review, id: r.body.me.id as string };
 }
 
-test("becoming an admin takes a proven email and a yes from the site's mailbox", async () => {
-  const b = browser(), email = "Notun@Example.com";
-  assert.equal((await b.ask("POST", "admin/signup", { name: "নতুন", email, password: "short" })).status, 400);
-  assert.equal((await b.ask("POST", "admin/signup", { name: "নতুন", email, password: "password123" })).status, 400);
-  const { ticket } = (await b.ask("POST", "admin/signup", { name: "নতুন", email, password: PASSWORD })).body;
-  assert.equal(letters()[0].to, "notun@example.com");
-  const code = letters()[0].code!;
-  assert.equal(await Admin.countDocuments(), 0, "nothing is saved before the code");
-  assert.equal((await b.ask("POST", "admin/signup/code", { ticket, code: code === "111111" ? "222222" : "111111" })).status, 400);
-  assert.equal((await b.ask("POST", "admin/signup/code", { ticket, code })).body.status, "pending");
-  assert.equal((await b.ask("POST", "admin/signup/code", { ticket, code })).status, 400, "a code works once");
+test("becoming an admin takes a yes from the owner's mailbox, and the browser that signed up is told", async () => {
+  const b = browser(), email = "Notun@Example.com", signUp = { name: "নতুন   মানুষ", email, password: PASSWORD };
+  for (const wrong of [{ password: "short" }, { password: "password123" }, { name: " " }, { email: "notun" }]) assert.equal((await b.ask("POST", "admin/signup", { ...signUp, ...wrong })).status, 400);
+  assert.equal(await Admin.countDocuments(), 0);
+  const r = await b.ask("POST", "admin/signup", signUp), { ticket } = r.body;
+  assert.equal(r.status, 200, r.said); assert.equal(r.body.status, "pending"); assert.equal(r.raw.headers.get("set-cookie"), null, "nobody is let in yet");
+  const where = async (body: object = { ticket }) => (await b.ask("POST", "admin/signup/status", body));
+  assert.equal((await where()).body.status, "pending");
 
   const wait = await b.ask("POST", "admin/login", { email, password: PASSWORD });
   assert.equal(wait.status, 403); assert.match(wait.said!, /অনুমোদনের অপেক্ষায়/);
   assert.equal((await b.ask("POST", "admin/login", { email, password: "wrong-one-1" })).status, 401);
   assert.equal((await b.ask("GET", "admin/people")).status, 401);
 
-  assert.match(letters()[0].subject, /New admin/); assert.notEqual(letters()[0].to, "notun@example.com");
+  assert.equal(letters().length, 1, "one email, and it goes to the owner"); assert.notEqual(letters()[0].to, "notun@example.com");
+  assert.match(letters()[0].subject, /^নতুন মানুষ wants to be an admin/); assert.match(letters()[0].lines.join(), /has not checked/);
   const token = secretOf(), inbox = browser();
-  assert.deepEqual((await inbox.ask("POST", "admin/request", { token })).body, { name: "নতুন", email: "notun@example.com", status: "pending" });
-  assert.equal((await Admin.findOne().lean())!.status, "pending", "looking changes nothing");
+  assert.deepEqual((await inbox.ask("POST", "admin/request", { token })).body, { name: "নতুন মানুষ", email: "notun@example.com", status: "pending", own: false });
+  assert.equal((await where()).body.status, "pending", "looking changes nothing");
+  assert.equal((await inbox.ask("POST", "admin/request/decide", { token: ticket, yes: true })).status, 400, "the ticket cannot approve");
   await inbox.ask("POST", "admin/request/decide", { token, yes: true });
-  assert.equal(letters()[0].to, "notun@example.com");
+  assert.equal((await where()).body.status, "approved");
+  assert.equal(letters()[0].to, "notun@example.com"); assert.match(letters()[0].links[0].href, /\/admin\?approved=yes$/);
   assert.equal((await b.ask("POST", "admin/login", { email, password: PASSWORD })).status, 200);
   assert.equal((await b.ask("GET", "admin/people")).status, 200);
 
   await inbox.ask("POST", "admin/request/decide", { token, yes: false });
   assert.equal((await b.ask("GET", "admin/people")).status, 401, "taken away with the same link, at once");
   assert.equal((await b.ask("POST", "admin/login", { email, password: PASSWORD })).status, 403);
+  assert.equal((await where()).body.status, null, "once they were in, the ticket is gone");
+  const no = (await b.ask("POST", "admin/signup", { ...signUp, email: "na@example.com" })).body.ticket;
+  await inbox.ask("POST", "admin/request/decide", { token: secretOf(), yes: false });
+  assert.equal((await where({ ticket: no })).body.status, "rejected"); assert.match(letters()[0].subject, /অ্যাডমিন অ্যাকাউন্ট/);
   const saved = JSON.stringify([await Admin.find().lean(), await AdminLink.find().lean(), await AdminSession.find().lean()]);
-  for (const secret of [PASSWORD, token, code]) assert.ok(!saved.includes(secret), "secrets are not stored as they are");
+  for (const secret of [PASSWORD, token, ticket]) assert.ok(!saved.includes(secret), "secrets are not stored as they are");
+
+  assert.equal((await where({ ticket: "x".repeat(43) })).body.status, null, "an unknown ticket says nothing"); assert.equal((await where({})).status, 400);
+  await Admin.deleteMany({}); assert.equal((await where({ ticket: no })).body.status, null);
 });
 
-test("codes and passwords cannot be guessed", async () => {
+test("signing up again never changes somebody else's password, and never goes round a no", async () => {
+  const b = browser(), email = "rahim@example.com", signUp = { name: "রহিম", email, password: PASSWORD };
+  await b.ask("POST", "admin/signup", signUp);
+  const thief = await browser().ask("POST", "admin/signup", { name: "চোর", email, password: "chorer-chabi-1" });
+  assert.equal(thief.status, 409); assert.equal(thief.body.ticket, undefined); assert.equal(letters().length, 1);
+  assert.equal((await b.ask("POST", "admin/signup", signUp)).body.status, "pending", "the same person may ask the owner again");
+  assert.equal(letters().length, 2); assert.equal(await Admin.countDocuments(), 1);
+  await browser().ask("POST", "admin/request/decide", { token: secretOf(), yes: true });
+  assert.equal((await b.ask("POST", "admin/signup", signUp)).status, 409, "there is an account already");
+  assert.equal((await browser().ask("POST", "admin/login", { email, password: "chorer-chabi-1" })).status, 401);
+  assert.equal((await b.ask("POST", "admin/login", { email, password: PASSWORD })).status, 200);
+  await Admin.updateOne({ email }, { $set: { status: "rejected" } });
+  assert.equal((await b.ask("POST", "admin/signup", signUp)).status, 403);
+
+  const both = await Promise.all([PASSWORD, "onno-chabi-55"].map((password) => browser().ask("POST", "admin/signup", { ...signUp, email: "two@example.com", password })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], "two at the same moment: one of them");
+  assert.equal(await Admin.countDocuments({ email: "two@example.com" }), 1);
+});
+
+test("when the owner's email cannot be sent nothing is kept, so the next try starts clean", async (t) => {
+  const sent: { to: { address: string }; subject: string; text: string; html: string }[] = [];
+  let broken = true;
+  t.mock.method(nodemailer, "createTransport", () => ({ sendMail: async (m: any) => { if (broken) throw Object.assign(new Error("no"), { code: "EAUTH" }); sent.push(m); } }));
+  t.mock.method(console, "error", () => {});
+  Object.assign(process.env, { SMTP_USER: "site@example.com", SMTP_PASSWORD: "abcd efgh", SITE_URL: "https://haat.example/" });
+  try {
+    const b = browser(), signUp = { name: "<b>নাদিয়া</b>", email: "nadia@example.com", password: PASSWORD };
+    assert.equal((await b.ask("POST", "admin/signup", signUp)).status, 502);
+    assert.deepEqual([await Admin.countDocuments(), await AdminLink.countDocuments()], [0, 0]);
+    broken = false;
+    assert.equal((await b.ask("POST", "admin/signup", { ...signUp, password: "onno-chabi-55" })).status, 200);
+    assert.equal(sent.length, 1); assert.equal(sent[0].to.address, "site@example.com"); assert.ok(!sent[0].html.includes("<b>নাদিয়া"));
+    const token = sent[0].text.match(/https:\/\/haat\.example\/admin\/request\?do=yes#([\w-]{43})/)![1];
+    await browser().ask("POST", "admin/request/decide", { token, yes: true });
+    assert.equal(sent[1].to.address, "nadia@example.com"); assert.match(sent[1].text, /https:\/\/haat\.example\/admin\?approved=yes/);
+    assert.equal((await b.ask("POST", "admin/login", { email: signUp.email, password: "onno-chabi-55" })).status, 200);
+  } finally { for (const k of ["SMTP_USER", "SMTP_PASSWORD", "SITE_URL"]) delete process.env[k]; }
+});
+
+test("passwords cannot be guessed", async () => {
   const a = await admin(), b = browser();
   const tries = await Promise.all(Array.from({ length: 12 }, (_, i) => b.ask("POST", "admin/login", { email: a.email, password: `guess-number-${i}` })));
   assert.equal(tries.filter((t) => t.status === 401).length, 8); assert.equal(tries.filter((t) => t.status === 429).length, 4);
-  const { ticket } = (await b.ask("POST", "admin/signup", { name: "চোর", email: "x@example.com", password: PASSWORD })).body;
-  const code = letters()[0].code!;
-  for (let i = 0; i < 5; i++) await b.ask("POST", "admin/signup/code", { ticket, code: String((Number(code) + 1 + i) % 1e6).padStart(6, "0") });
-  assert.equal((await b.ask("POST", "admin/signup/code", { ticket, code })).status, 400, "five wrong codes end it");
   for (const bad of [{ email: { $ne: "" }, password: PASSWORD }, { email: a.email, password: { $ne: "" } }]) assert.equal((await b.ask("POST", "admin/login", bad)).status, 400);
 });
 
@@ -350,14 +392,15 @@ test("an admin can work in English, while the other side still reads Bangla", as
   await wrong(401, "GET", "overview"); await wrong(400, "POST", "signup", { ...signUp, name: "" }); await wrong(400, "POST", "signup", { ...signUp, email: "x" });
   await wrong(400, "POST", "signup", { ...signUp, password: "short" }); await wrong(400, "POST", "signup", { ...signUp, password: "password1" }); await wrong(400, "POST", "signup", { ...signUp, name: "n".repeat(99) });
   await wrong(400, "POST", "signup", {}); await wrong(400, "POST", "request", { token: "x" }); await wrong(401, "POST", "login", { email, password: "nobody-here" }); await wrong(404, "POST", "nowhere/at/all").catch(() => wrong(401, "POST", "nowhere/at/all"));
-  const { ticket } = (await en("POST", "signup", signUp)).body;
-  await wrong(400, "POST", "signup/code", { ticket, code: "1" });
-  assert.equal((await en("POST", "signup/code", { ticket, code: letters()[0].code })).body.status, "pending");
+  await wrong(400, "POST", "signup/status", { ticket: "1" });
+  assert.equal((await en("POST", "signup", signUp)).body.status, "pending");
+  await wrong(409, "POST", "signup", { ...signUp, password: "onno-chabi-55" });
   await wrong(403, "POST", "login", { email, password: PASSWORD });
   // Approved by somebody whose browser is in Bangla: the letter is still in the new admin's language.
   assert.equal((await browser().ask("POST", "admin/request/decide", { token: secretOf(), yes: true })).status, 200);
+  await wrong(409, "POST", "signup", signUp);
   await en("POST", "forgot", { email });
-  assert.equal(letters().length, 4); clean(letters(), "letters");
+  assert.equal(letters().length, 3); clean(letters(), "letters");
   await b.ask("POST", "admin/forgot", { email }); assert.match(letters()[0].subject, BANGLA);
   assert.equal((await en("POST", "login", { email, password: PASSWORD })).status, 200);
 
@@ -397,29 +440,26 @@ test("an admin can work in English, while the other side still reads Bangla", as
   assert.equal(log.at(-1)!.who, "", "approved from the mailbox");
 });
 
-test("the owner is let in after the code alone, and no other admin can delete them", async () => {
+test("the owner approves their own account from their own mailbox, and no other admin can delete them", async () => {
   process.env.ADMIN_INBOX = " Owner@Example.com ";
   try {
     const b = browser(), email = "owner@example.com", signUp = { name: "মালিক", email, password: PASSWORD };
-    const start = async (who = signUp) => ({ ticket: (await b.ask("POST", "admin/signup", who)).body.ticket as string, code: letters()[0].code! });
-    const first = await start();
-    assert.equal((await b.ask("POST", "admin/signup/code", { ...first, code: first.code === "111111" ? "222222" : "111111" })).status, 400, "not without the code");
-    assert.equal(await Admin.countDocuments(), 0);
-    const r = await b.ask("POST", "admin/signup/code", first);
-    assert.equal(r.body.me.email, email);
-    assert.equal(letters().length, 1, "nobody has to be asked");
-    assert.equal((await b.ask("GET", "admin/overview")).status, 200, "logged in at once");
+    // A stranger who uses the owner's address gets nowhere, and does not keep the owner out.
+    await browser().ask("POST", "admin/signup", { ...signUp, password: "chorer-chabi-1" });
+    assert.equal(letters()[0].to, email); assert.match(letters()[0].subject, /Is this you/);
+    assert.equal((await browser().ask("POST", "admin/request", { token: secretOf() })).body.own, true);
+    await browser().ask("POST", "admin/request/decide", { token: secretOf(), yes: false });
+    assert.equal((await browser().ask("POST", "admin/login", { email, password: "chorer-chabi-1" })).status, 403);
 
-    // Signing up a second time does not quietly replace the password.
-    const again = await start({ ...signUp, password: "onno-chabi-55" });
-    assert.equal((await browser().ask("POST", "admin/signup/code", again)).body.status, "exists");
-    assert.equal((await browser().ask("POST", "admin/login", { email, password: "onno-chabi-55" })).status, 401);
-    assert.equal((await browser().ask("POST", "admin/login", { email, password: PASSWORD })).status, 200);
+    assert.equal((await b.ask("POST", "admin/signup", signUp)).body.status, "pending");
+    await browser().ask("POST", "admin/request/decide", { token: secretOf(), yes: true });
+    assert.equal((await browser().ask("POST", "admin/login", { email, password: "chorer-chabi-1" })).status, 401);
+    const r = await b.ask("POST", "admin/login", { email, password: PASSWORD });
+    assert.equal(r.status, 200, r.said); assert.equal(r.body.me.email, email);
 
     // Everybody else still needs the owner's yes, which is asked for in the owner's mailbox.
-    const other = browser(), more = (await other.ask("POST", "admin/signup", { ...signUp, email: "owner+1@example.com" })).body;
-    const asked = await other.ask("POST", "admin/signup/code", { ticket: more.ticket, code: letters()[0].code });
-    assert.deepEqual(asked.body, { status: "pending" }); assert.equal(asked.raw.headers.get("set-cookie"), null);
+    const other = browser(), asked = await other.ask("POST", "admin/signup", { ...signUp, email: "owner+1@example.com" });
+    assert.equal(asked.body.status, "pending"); assert.equal(asked.raw.headers.get("set-cookie"), null);
     assert.equal(letters()[0].to, email);
     assert.equal((await other.ask("GET", "admin/overview")).status, 401);
     await Admin.updateOne({ email: "owner+1@example.com" }, { $set: { status: "approved" } });

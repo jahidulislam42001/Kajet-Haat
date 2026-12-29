@@ -4,7 +4,7 @@ import type { Day, JobStatus } from "./types.ts";
 /** What the server sends to the admin's screens. */
 export type AdminMe = { id: string; name: string; email: string; role: string; phone: string; photo: string | null };
 /** An email that was shown on the screen instead of being sent. Only on somebody's own computer. */
-export type Letter = { to: string; subject: string; lines: string[]; code: string | null; links: { text: string; href: string }[]; at: number };
+export type Letter = { to: string; subject: string; lines: string[]; links: { text: string; href: string }[]; at: number };
 
 export type Page<T> = { items: T[]; total: number; page: number; pages: number };
 
