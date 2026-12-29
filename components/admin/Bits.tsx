@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AdminDid, Letter } from "@/lib/admin-types";
 import { reasonToSave } from "@/lib/admin-words";
 import { useAsk, useWords } from "@/lib/admin";
@@ -16,7 +16,30 @@ export const Initial = ({ name, photo }: { name: string; photo?: string | null }
 export type Tone = "wait" | "live" | "good" | "bad" | "demo" | "off";
 export const Mark = ({ tone, children }: { tone?: Tone; children: React.ReactNode }) => <span className="mark" data-tone={tone}>{children}</span>;
 
-export function Field({ label, note, ...input }: { label: string; note?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+type Asked = { label: string; note?: string } & React.InputHTMLAttributes<HTMLInputElement>;
+/** A password can be looked at with the eye. It is covered again when the form is sent. */
+function Secret({ label, note, ...input }: Asked) {
+  const { t } = useWords();
+  const id = useId(), box = useRef<HTMLInputElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const form = box.current?.form, cover = () => setSeen(false);
+    form?.addEventListener("submit", cover);
+    return () => form?.removeEventListener("submit", cover);
+  }, []);
+  const says = seen ? t("Hide password", "পাসওয়ার্ড লুকান") : t("Show password", "পাসওয়ার্ড দেখুন");
+  return (
+    <div className="field"><label htmlFor={id}>{label}</label>
+      <div className="secret">
+        <input {...input} ref={box} id={id} type={seen ? "text" : "password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby={note && `${id}-note`} />
+        <button type="button" aria-label={says} title={says} onMouseDown={(e) => e.preventDefault()} onClick={() => setSeen(!seen)}><Sign name={seen ? "hidden" : "eye"} size={23} /></button>
+      </div>
+      {note && <small id={`${id}-note`} className="soft">{note}</small>}
+    </div>
+  );
+}
+export function Field({ label, note, ...input }: Asked) {
+  if (input.type === "password") return <Secret label={label} note={note} {...input} />;
   return <label className="field"><span>{label}</span><input {...input} />{note && <small className="soft">{note}</small>}</label>;
 }
 export const Warn = ({ children }: { children?: string }) => (children ? <p className="warn" role="alert">{children}</p> : null);
