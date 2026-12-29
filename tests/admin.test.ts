@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { startMongo } from "../scripts/mongo.mjs";
-import { Admin, AdminLink, AdminLog, AdminSession, connect, disconnect, File, HiddenSample, Job, Limit, Session, User } from "../server/db.ts";
+import { Admin, AdminLink, AdminLog, AdminSession, connect, disconnect, File, HiddenSample, Job, Limit, newId, Session, User } from "../server/db.ts";
 import { handle } from "../server/api.ts";
 import { letters } from "../server/mail.ts";
 import type { AdminDid, AdminJob, AdminPerson, Overview, People, Rows } from "../lib/admin-types.ts";
@@ -237,10 +237,13 @@ test("the figures count real work only", async () => {
   const sample = (await c.ask("POST", "jobs", { ...JOB, trade: "painter" })).body.id;
   await Job.updateOne({ _id: sample }, { $set: { createdAt: new Date(Date.now() - 9000) } });
   await c.me(); await c.ask("POST", `jobs/${sample}/finish`, { money: 5000 });
+  const { _id, mood, ...like } = (await Job.findById(real).lean())!, again = (status: string, more = {}) => ({ ...like, _id: newId(), status, createdAt: new Date(Date.now() - 30 * 86400000), ...more });
+  await Job.create([again("missed"), again("cancelled"), again("cancelled"), again("cancelled", { sampleId: "sample-1" })] as any);
   const o = (await a.ask("GET", "admin/overview")).body as Overview;
+  assert.deepEqual([o.missed, o.cancelled], [1, 2], "all of them, however old, but no sample worker's");
   assert.deepEqual([o.people, o.newPeople, o.workers, o.workersOn, o.done, o.doneThisWeek, o.money, o.waiting, o.going], [2, 2, 1, 1, 1, 1, 850, 0, 0]);
   assert.deepEqual(o.look, { unchecked: 2, unhappy: 1, missed: 0, sample: 1, banned: 0 });
-  assert.equal(o.newest.jobs.length, 2); assert.equal(o.newest.people[1].worker!.earned, 850);
+  assert.equal(o.newest.jobs.length, 5); assert.equal(o.newest.people[1].worker!.earned, 850);
 });
 
 test("the database: deleting one, deleting all, and what stays", async () => {

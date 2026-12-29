@@ -9,7 +9,9 @@ import { Icon } from "../Icons";
 export const Initial = ({ name, photo }: { name: string; photo?: string | null }) =>
   photo ? <img src={photo} alt="" className="initial photo" /> : <span className="initial" aria-hidden="true">{[...name.trim()][0]}</span>;
 
-export const Mark = ({ tone, children }: { tone?: "bad" | "good" | "wait"; children: React.ReactNode }) => <span className="mark" data-tone={tone}>{children}</span>;
+/** What a colour means is written once, in app/admin/admin.css. Without a tone it is grey: over, or nothing to do. */
+export type Tone = "wait" | "live" | "good" | "bad" | "demo" | "off";
+export const Mark = ({ tone, children }: { tone?: Tone; children: React.ReactNode }) => <span className="mark" data-tone={tone}>{children}</span>;
 
 export function Field({ label, note, ...input }: { label: string; note?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="field"><span>{label}</span><input {...input} />{note && <small className="soft">{note}</small>}</label>;
@@ -68,6 +70,21 @@ export function Sure({ title, note, label, right, button, busy, onSend, onBack }
   );
 }
 
+export type Pick = { id: string; text: string; tone?: Tone; count?: string };
+/** Filters. On a phone they are one line that can be pushed sideways, with the chosen one in sight. */
+export function Chips({ label, all, now, onPick }: { label: string; all: Pick[]; now: string; onPick: (id: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = row.current, on = box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  }, [now, all.length]);
+  return (
+    <div className="chips slide" role="group" aria-label={label} ref={row}>
+      {all.map((c) => <button type="button" key={c.id} data-tone={c.tone} aria-pressed={c.id === now} onClick={() => onPick(c.id)}>{c.text}{c.count && <> <small>{c.count}</small></>}</button>)}
+    </div>
+  );
+}
+
 export function Pages({ page, pages, go }: { page: number; pages: number; go: (n: number) => void }) {
   const { t, num } = useWords();
   if (pages < 2) return null;
@@ -88,13 +105,13 @@ const DID: Record<string, readonly [en: string, bn: string]> = {
   approve: ["approved the admin account of", "অ্যাডমিন বানিয়েছেন"], reject: ["refused the admin account of", "অ্যাডমিন হতে দেননি"], remove: ["took away the admin access of", "অ্যাডমিন থেকে বাদ দিয়েছেন"],
   "delete person": ["deleted the account of", "অ্যাকাউন্ট মুছে ফেলেছেন"], "delete job": ["deleted the job", "কাজ মুছে ফেলেছেন"], "delete admin": ["deleted the admin account of", "অ্যাডমিন অ্যাকাউন্ট মুছে ফেলেছেন"],
 };
-const BAD = ["ban", "hide", "delete", "stop", "clear", "reject", "remove"];
+const TONES: Record<string, Tone> = { ban: "bad", delete: "bad", stop: "bad", clear: "bad", reject: "bad", remove: "bad", unban: "good", check: "good", approve: "good", show: "demo", hide: "demo" };
 export function Did({ l }: { l: AdminDid }) {
   const w = useWords(), { t } = w;
   const did = DID[l.action] ?? DID[`${l.action} ${l.kind}`] ?? [l.action, l.action];
   const target = l.kind === "job" && l.about ? w.job(l.about, l.target) : l.kind === "data" ? `${w.shelf(l.about)}, ${t(w.num(l.count), `${w.num(l.count)}টা`)}` : l.kind === "sample" ? `${l.target} (${t("sample", "নমুনা")})` : l.target;
   return (
-    <li className="did" data-tone={BAD.includes(l.action) ? "bad" : undefined}>
+    <li className="did" data-tone={TONES[l.action] ?? "off"}>
       <p><b>{l.who || t("The owner", "মালিক")}</b> {t(did[0], `${did[1]}:`)} <b>{target}</b></p>
       {l.reason && <p>{t("Reason:", "কারণ:")} {w.reason(l.reason)}</p>}
       <time dateTime={new Date(l.at).toISOString()}>{w.when(l.at)}</time>

@@ -6,7 +6,7 @@ import { BAN_REASONS } from "@/lib/admin-words";
 import { useWords } from "@/lib/admin";
 import { toEnDigits } from "@/lib/phone";
 import { of } from "@/lib/words";
-import { Facts, Mark, Sure, Why } from "@/components/admin/Bits";
+import { Facts, Mark, Sure, Why, type Pick } from "@/components/admin/Bits";
 import { face, PersonLine, typed, work } from "@/components/admin/Lines";
 import { List, type Change } from "@/components/admin/List";
 import { Icon } from "@/components/Icons";
@@ -17,8 +17,8 @@ function Sample({ p, change, busy }: { p: AdminPerson; change: Change; busy: boo
   const w = p.worker!, hidden = p.sample!.hidden;
   return (
     <>
-      <div className="who">{face(p)}<div><h2>{p.name}</h2><p className="with-mark">{work(p, words)} <Mark>{t("Sample", "নমুনা")}</Mark></p></div></div>
-      {hidden && <p className="warn">{t("Hidden. Nobody can see or book this worker on the site.", "লুকানো আছে। সাইটে কেউ তাকে দেখতে বা ডাকতে পারবেন না।")}</p>}
+      <div className="who">{face(p)}<div><h2>{p.name}</h2><p className="with-mark">{work(p, words)} <Mark tone="demo">{t("Sample", "নমুনা")}</Mark></p></div></div>
+      {hidden && <p className="tip">{t("Hidden. Nobody can see or book this worker on the site.", "লুকানো আছে। সাইটে কেউ তাকে দেখতে বা ডাকতে পারবেন না।")}</p>}
       <Facts rows={[[t("Area", "এলাকা"), words.area(p.area)], [t("Visit fee", "আসার খরচ"), words.taka(w.fee)], [t("Jobs shown", "যত কাজ দেখানো হয়"), t(`${num(w.jobs)} (${many(w.happy, "happy customer", "happy customers")})`, `${num(w.jobs)}টা, ${num(w.happy)} জন খুশি`)]]} />
       <div className="doings">
         <Link className="btn plain small" href={`/admin/jobs?q=${p.id}`}>{t("See jobs", "কাজগুলো দেখুন")}</Link>
@@ -64,10 +64,13 @@ function Person({ p, change, busy }: { p: AdminPerson; change: Change; busy: boo
 }
 export function People() {
   const { t, num, many } = useWords();
-  const shows: [string, string][] = [["", t("Everyone", "সবাই")], ["workers", t("Workers", "মিস্ত্রি")], ["customers", t("Customers", "ক্রেতা")], ["sample", t("Sample workers", "নমুনা মিস্ত্রি")], ["unchecked", t("Number not checked", "নম্বর যাচাই হয়নি")], ["banned", t("Banned", "আটকানো")]];
+  const shows: Pick[] = [
+    { id: "", text: t("Everyone", "সবাই") }, { id: "workers", text: t("Workers", "মিস্ত্রি") }, { id: "customers", text: t("Customers", "ক্রেতা") }, { id: "sample", text: t("Sample workers", "নমুনা মিস্ত্রি"), tone: "demo" },
+    { id: "unchecked", text: t("Number not checked", "নম্বর যাচাই হয়নি"), tone: "wait" }, { id: "banned", text: t("Banned", "আটকানো"), tone: "bad" },
+  ];
   const count = ({ total, samples }: Found) => [
     (total > samples || !samples) && t(many(total - samples, "person", "people"), `${num(total - samples)} জন`), samples > 0 && t(many(samples, "sample", "samples"), `নমুনা ${num(samples)} জন`),
   ].filter(Boolean).join(", ");
-  return <List<AdminPerson, Found> name="people" title={t("People", "মানুষ")} count={count} hint={t("Name, number, work or area", "নাম, নম্বর, কাজ বা এলাকা")} shows={shows} label={(p) => p.name}
+  return <List<AdminPerson, Found> name="people" title={t("People", "মানুষ")} count={count} hint={t("Name, number, work or area", "নাম, নম্বর, কাজ বা এলাকা")} shows={shows} heads={[t("Name", "নাম"), t("Number and area", "নম্বর আর এলাকা"), t("Work", "কাজ"), t("Status", "অবস্থা")]} label={(p) => p.name}
     line={(p) => <PersonLine p={p} />} detail={(p, change, busy) => (p.sample ? <Sample p={p} change={change} busy={busy} /> : <Person p={p} change={change} busy={busy} />)} />;
 }

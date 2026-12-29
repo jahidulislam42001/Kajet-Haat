@@ -36,7 +36,7 @@ export type AdminDid = {
 
 export type Overview = {
   people: number; newPeople: number; workers: number; workersOn: number; /** Sample workers the site may show. */ samples: number;
-  done: number; doneThisWeek: number; money: number; waiting: number; going: number;
+  done: number; doneThisWeek: number; money: number; waiting: number; going: number; missed: number; cancelled: number;
   look: { unchecked: number; unhappy: number; missed: number; sample: number; banned: number };
   newest: { people: AdminPerson[]; jobs: AdminJob[]; log: AdminDid[] };
 };

@@ -152,12 +152,12 @@ async function overview(): Promise<Overview> {
   const week = { createdAt: { $gte: new Date(Date.now() - 7 * DAY) } }, real = { sampleId: null };
   const [n, m, newPeople, newJobs, newLog, samples] = await Promise.all([
     Promise.all([{}, week, PEOPLE.workers, { "worker.on": true, bannedAt: null }, PEOPLE.unchecked, PEOPLE.banned].map((f) => User.countDocuments(f))),
-    Promise.all([{ ...real, status: "done" }, { ...real, ...week, status: "done" }, { ...real, status: "open" }, { ...real, status: "accepted" }, { ...real, mood: 1 }, { ...real, ...week, status: "missed" }, { ...week, ...JOBS.sample }].map((f) => Job.countDocuments(f as QueryFilter<JobDoc>))),
+    Promise.all([{ ...real, status: "done" }, { ...real, ...week, status: "done" }, { ...real, status: "open" }, { ...real, status: "accepted" }, { ...real, mood: 1 }, { ...real, ...week, status: "missed" }, { ...week, ...JOBS.sample }, { ...real, status: "missed" }, { ...real, status: "cancelled" }].map((f) => Job.countDocuments(f as QueryFilter<JobDoc>))),
     User.find().sort({ createdAt: -1 }).limit(5).lean(), Job.find().sort({ createdAt: -1 }).limit(5).lean(), AdminLog.find().sort({ createdAt: -1 }).limit(5).lean(), allSamples(),
   ]);
   const [sum] = await Job.aggregate<{ money: number }>([{ $match: { ...real, status: "done" } }, { $group: { _id: null, money: { $sum: { $ifNull: ["$paid", { $ifNull: ["$got", 0] }] } } } }]);
   return {
-    people: n[0], newPeople: n[1], workers: n[2], workersOn: n[3], samples: samples.filter((w) => !w.hidden).length, done: m[0], doneThisWeek: m[1], money: sum?.money ?? 0, waiting: m[2], going: m[3],
+    people: n[0], newPeople: n[1], workers: n[2], workersOn: n[3], samples: samples.filter((w) => !w.hidden).length, done: m[0], doneThisWeek: m[1], money: sum?.money ?? 0, waiting: m[2], going: m[3], missed: m[7], cancelled: m[8],
     look: { unchecked: n[4], banned: n[5], unhappy: m[4], missed: m[5], sample: m[6] },
     newest: { people: await seePeople(newPeople), jobs: await seeJobs(newJobs), log: newLog.map(did) },
   };

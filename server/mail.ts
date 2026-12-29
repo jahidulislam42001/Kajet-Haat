@@ -50,8 +50,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function html(t: Text, links: { text: string; href: string }[], { lang, brand }: Words) {
   const p = (s: string, more = "") => `<p style="margin:0 0 18px;line-height:1.6;${more}">${s}</p>`;
   return `<!DOCTYPE html><html lang="${lang}"><body style="margin:0;padding:28px 14px;background:#f1f5f4;color:#14282c;font:17px/1.6 'Noto Sans Bengali',Arial,sans-serif">
-<div style="max-width:500px;margin:0 auto;background:#fff;border-top:10px solid #7c1f1b;padding:28px">
-${p(brand, "font-weight:700;color:#7c1f1b")}<h1 style="margin:0 0 12px;font-size:25px;line-height:1.35">${esc(t.title)}</h1>
+<div style="max-width:500px;margin:0 auto;background:#fff;border-top:10px solid #1c2b52;padding:28px">
+${p(brand, "font-weight:700;color:#1c2b52")}<h1 style="margin:0 0 12px;font-size:25px;line-height:1.35">${esc(t.title)}</h1>
 ${t.lines.map((l) => p(esc(l))).join("")}${t.facts ? p(t.facts.map(esc).join("<br>"), "background:#f1f5f4;padding:14px 16px") : ""}
 ${t.code ? p(t.code, "font-size:34px;font-weight:700;letter-spacing:.2em") : ""}
 ${links.map((l, i) => `<a href="${l.href}" style="display:inline-block;margin:0 8px 14px 0;padding:12px 24px;border:1px solid #0b5d4b;border-radius:10px;text-decoration:none;font-weight:700;${i ? "color:#0b5d4b" : "background:#0b5d4b;color:#fff"}">${l.text}</a>`).join("")}

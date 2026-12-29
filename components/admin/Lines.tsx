@@ -22,14 +22,19 @@ export function PersonLine({ p }: { p: AdminPerson }) {
         <span>{!p.sample && <><span className="whole">{w.phone(p.phone)}</span>, </>}{w.area(p.area)}</span>
         <span>{work(p, w)}</span>
       </span>
-      {p.sample ? <span className="marks"><Mark>{t("Sample", "নমুনা")}</Mark>{p.sample.hidden && <Mark tone="bad">{t("Hidden", "লুকানো")}</Mark>}</span> : p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : !p.checked && <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>}
+      {p.sample ? <span className="marks"><Mark tone="demo">{t("Sample", "নমুনা")}</Mark>{p.sample.hidden && <Mark>{t("Hidden", "লুকানো")}</Mark>}</span> : p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : !p.checked && <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>}
     </>
   );
 }
 
-export const TONE = { open: "wait", accepted: "good", done: undefined, cancelled: "bad", missed: "bad" } as const;
+export const TONE = { open: "wait", accepted: "live", done: "good", cancelled: "off", missed: "bad" } as const;
+/** A job's state, the same words and colour in the list and on its own sheet. */
+export function JobMark({ j }: { j: AdminJob }) {
+  const { t, status } = useWords();
+  return j.stopped ? <Mark tone="bad">{t("Stopped by an admin", "অ্যাডমিন বন্ধ করেছেন")}</Mark> : <Mark tone={TONE[j.status]}>{status(j.status)}</Mark>;
+}
 export function JobLine({ j }: { j: AdminJob }) {
-  const { t, trade, area, when, status, mood } = useWords();
+  const { t, trade, area, when, mood } = useWords();
   return (
     <>
       <span className="entry-face" style={{ background: tradeById(j.trade)?.color }}><Thing id={j.trade} /></span>
@@ -38,7 +43,7 @@ export function JobLine({ j }: { j: AdminJob }) {
         <span>{trade(j.trade)}, {area(j.area)}</span>
         <span>{when(j.createdAt)}</span>
       </span>
-      <span className="marks"><Mark tone={TONE[j.status]}>{j.stopped ? t("Stopped by an admin", "অ্যাডমিন বন্ধ করেছেন") : status(j.status)}</Mark>{j.worker?.sample && <Mark>{t("Sample worker", "নমুনা মিস্ত্রি")}</Mark>}{j.mood === 1 && <Mark tone="bad">{mood(1)}</Mark>}</span>
+      <span className="marks"><JobMark j={j} />{j.worker?.sample && <Mark tone="demo">{t("Sample worker", "নমুনা মিস্ত্রি")}</Mark>}{j.mood === 1 && <Mark tone="bad">{mood(1)}</Mark>}</span>
     </>
   );
 }

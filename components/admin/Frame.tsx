@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { look, setLang, useDoor, useWords } from "@/lib/admin";
 import { Icon } from "../Icons";
+import { Skyline } from "../House";
 import { Logo } from "../Shell";
 import { Broken, Initial } from "./Bits";
 import { Enter } from "./Enter";
@@ -26,12 +27,13 @@ function Tongue() {
   );
 }
 
-/** The admin's side of the site is bound in red like a halkhata, so it is never mistaken for the public side. */
+/** The admin's side has an indigo frame of its own, so it is never mistaken for the public side. On a computer the menu stands on the left. */
 export function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { door, trouble } = useDoor();
   const { t, lang, brand } = useWords();
   const me = door?.me;
+  const at = me ? "in" : door || OPEN.includes(path) ? "gate" : "wait";
   const outside = door && !me && !OPEN.includes(path);
   const title = `${outside ? t("Log in", "লগ ইন") : t(...(PAGES[path] ?? PAGES["/admin"]))} | ${t(`${brand} admin`, `${brand} অ্যাডমিন`)}`;
   useEffect(() => {
@@ -43,9 +45,9 @@ export function Frame({ children }: { children: React.ReactNode }) {
   }, [title]);
   useEffect(() => { document.documentElement.lang = lang; return () => { document.documentElement.lang = "bn"; }; }, [lang]); // the public side is in Bangla
   return (
-    <>
+    <div className="office" data-at={at}>
       <a className="skip" href="#admin">{t("Skip to the page", "মূল অংশে যান")}</a>
-      <header className="top khata">
+      <header className="top neel">
         <Link href="/" className="brand" aria-label={t(`${brand}, home`, `${brand}, হোম`)}><Logo /><b>{brand}</b></Link>
         {me && (
           <nav aria-label={t("Admin menu", "অ্যাডমিন মেনু")} className="five">
@@ -53,10 +55,12 @@ export function Frame({ children }: { children: React.ReactNode }) {
           </nav>
         )}
         <Tongue />
-        {me && <Link href="/admin/me" className="mine" aria-label={`${me.name}, ${t(...PAGES["/admin/me"])}`} aria-current={path === "/admin/me" ? "page" : undefined}><Initial name={me.name} photo={me.photo} /></Link>}
+        {at === "gate" && <><p className="welcome">{t("Where the workers, customers and jobs are looked after.", "এখান থেকেই মিস্ত্রি, ক্রেতা আর কাজের দেখাশোনা হয়।")}</p><Skyline /></>}
+        {me && <Link href="/admin/me" className="mine" aria-label={`${me.name}, ${t(...PAGES["/admin/me"])}`} aria-current={path === "/admin/me" ? "page" : undefined}><Initial name={me.name} photo={me.photo} /><span className="mine-words"><b>{me.name}</b><span>{me.role || t(...PAGES["/admin/me"])}</span></span></Link>}
       </header>
-      <span id="admin" tabIndex={-1} />
-      {OPEN.includes(path) ? children : trouble ? <Broken text={trouble} retry={look} /> : !door ? <section className="page narrow" aria-busy="true"><p role="status">{t("Please wait…", "একটু অপেক্ষা করুন…")}</p></section> : me ? children : <Enter door={door} />}
-    </>
+      <div className="inside" id="admin" tabIndex={-1}>
+        {OPEN.includes(path) ? children : trouble ? <Broken text={trouble} retry={look} /> : !door ? <section className="page narrow" aria-busy="true"><p role="status">{t("Please wait…", "একটু অপেক্ষা করুন…")}</p></section> : me ? children : <Enter door={door} />}
+      </div>
+    </div>
   );
 }
