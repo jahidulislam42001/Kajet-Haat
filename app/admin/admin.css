@@ -11,6 +11,10 @@
 .tongue button { min-width: 48px; min-height: 44px; padding: 5px 11px 3px; border: 0; background: none; color: var(--page); font-size: 17px; font-weight: 620; }
 .tongue button[aria-pressed="true"] { background: var(--page); color: var(--khata); } .tongue button:focus-visible { outline-offset: -5px; }
 @media (max-width: 389px) { .khata:has(.mine) .brand b { display: none; } }
+/* Log in or sign up: two tabs on the edge of the ledger */
+.ways { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 3px solid var(--khata); }
+.ways a { display: grid; place-items: center; min-height: 56px; padding: 4px 10px 0; border-radius: 12px 12px 0 0; color: var(--khata); font-size: 20px; font-weight: 620; text-decoration: none; }
+.ways a:hover { background: var(--page); } .ways a[aria-current] { background: var(--khata); color: #fff; }
 .initial { display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 50%; background: var(--page); color: var(--khata); font-size: 27px; line-height: 1; font-weight: 660; padding-top: 4px; overflow: hidden; }
 img.initial { padding: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

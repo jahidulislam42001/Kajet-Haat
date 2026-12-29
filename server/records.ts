@@ -11,6 +11,7 @@ import { note, removeAdmins } from "./admins.ts";
 import { contains, pageOf, personWords, type Looked } from "./lists.ts";
 import { t, words } from "./lang.ts";
 import { sha } from "./login.ts";
+import { owner } from "./mail.ts";
 import { badInput, Trouble } from "./trouble.ts";
 import { forgetMe, passTime, removeJobs } from "./work.ts";
 import type { Row, Rows, Shelves } from "../lib/admin-types.ts";
@@ -75,7 +76,7 @@ const KINDS: Record<string, Kind<{ _id: string }>> = {
     },
   }),
   signins: kind<SessionDoc>({
-    model: Session, fields: "userId expiresAt", sort: "expiresAt", secret: true, hidden: () => [t("the secret sign-in code", "ঢোকার গোপন কোড")], search: async (_, who) => [{ userId: { $in: await who() } }], people: (s) => [s.userId],
+    model: Session, fields: "userId expiresAt", sort: "expiresAt", secret: true, hidden: () => [t("the secret login code", "ঢোকার গোপন কোড")], search: async (_, who) => [{ userId: { $in: await who() } }], people: (s) => [s.userId],
     row: (s, name, w) => ({ title: name(s.userId), lines: [[t("Expires", "মেয়াদ শেষ"), w.when(s.expiresAt)]] }),
   }),
   admins: kind<AdminDoc>({
@@ -83,12 +84,12 @@ const KINDS: Record<string, Kind<{ _id: string }>> = {
     row: (a, _, w) => ({
       title: a.name, lines: [[t("Email", "ইমেইল"), a.email], [t("Status", "অবস্থা"), { pending: t("Waiting for approval", "অনুমোদনের অপেক্ষায়"), approved: t("Approved", "অনুমোদিত"), rejected: t("Refused", "ফিরিয়ে দেওয়া হয়েছে") }[a.status]], [t("Role", "দায়িত্ব"), a.role], [t("Number", "নম্বর"), a.phone], [t("Last seen", "শেষ দেখা গেছে"), a.lastSeen && w.when(a.lastSeen)], [t("Joined", "নাম লিখিয়েছেন"), w.when(a.createdAt)]],
     }),
-    free: (me) => ({ _id: { $ne: me._id } }), why: () => t("This is your own account.", "এটা আপনার নিজের অ্যাকাউন্ট।"), remove: removeAdmins,
+    free: (me) => ({ _id: { $ne: me._id }, email: { $ne: owner() } }), why: () => t("Your own account and the owner’s account cannot be deleted.", "নিজের অ্যাকাউন্ট আর মালিকের অ্যাকাউন্ট মোছা যায় না।"), remove: removeAdmins,
   }),
   adminins: kind<AdminSessionDoc>({
-    model: AdminSession, fields: "adminId createdAt expiresAt", secret: true, hidden: () => [t("the secret sign-in code", "ঢোকার গোপন কোড")], search: async (_, who) => [{ adminId: { $in: await who() } }], people: (s) => [s.adminId],
-    row: (s, name, w) => ({ title: name(s.adminId), lines: [[t("Signed in", "ঢুকেছেন"), w.when(s.createdAt)], [t("Expires", "মেয়াদ শেষ"), w.when(s.expiresAt)]] }),
-    free: (_, session) => ({ _id: { $ne: session } }), why: () => t("You are signed in with this one right now.", "এখন এটা দিয়েই আপনি ঢুকে আছেন।"),
+    model: AdminSession, fields: "adminId createdAt expiresAt", secret: true, hidden: () => [t("the secret login code", "ঢোকার গোপন কোড")], search: async (_, who) => [{ adminId: { $in: await who() } }], people: (s) => [s.adminId],
+    row: (s, name, w) => ({ title: name(s.adminId), lines: [[t("Logged in", "লগ ইন করেছেন"), w.when(s.createdAt)], [t("Expires", "মেয়াদ শেষ"), w.when(s.expiresAt)]] }),
+    free: (_, session) => ({ _id: { $ne: session } }), why: () => t("You are logged in with this one right now.", "এখন এটা দিয়েই আপনি ঢুকে আছেন।"),
   }),
   links: kind<AdminLinkDoc>({
     model: AdminLink, fields: "kind adminId expiresAt", sort: "expiresAt", secret: true, hidden: () => [t("the link or code itself", "লিংক বা কোডটা নিজে")], search: async (_, who) => [{ adminId: { $in: await who() } }], people: (l) => [l.adminId],

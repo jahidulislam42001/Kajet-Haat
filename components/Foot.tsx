@@ -12,7 +12,6 @@ export function Foot() {
   return (
     <footer className="foot">
       <nav aria-label="আরও পাতা"><b>{BRAND.name}</b>{LINKS.map(([href, text]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{text}</Link>)}</nav>
-      <p>যাদের নামের পাশে “নমুনা” লেখা, তারা আসল মানুষ নন। শুধু দেখানোর জন্য রাখা।</p>
     </footer>
   );
 }

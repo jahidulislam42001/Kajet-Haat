@@ -60,15 +60,17 @@ Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 
 It is at `/admin`, linked from the footer. Admin accounts are separate from customers and workers.
 
-1. Somebody asks to become an admin at `/admin/join` with a name, an email address and a password, and types the 6-digit code that is emailed to them.
-2. The site's own mailbox gets the request, with links to approve or refuse it.
-3. Once approved, they get an email and can sign in.
+1. Somebody signs up at `/admin/signup` with a name, an email address and a password, and types the 6-digit code that is emailed to them.
+2. The owner gets an email about it, with links to approve or refuse the account.
+3. Once approved, they get an email and can log in.
+
+The owner is whoever has the address in `SMTP_USER` (or `ADMIN_INBOX`, when that is set). The owner signs up in the same way but is let in right after the code, and no other admin can delete the owner's account.
 
 An admin sees the figures, people, jobs, what the database holds, and a log of what every admin did. They can ban a person with a reason, bring them back, note that a phone number was checked by calling it, stop a job, and delete records. They **cannot** see PINs, home addresses, photos or voice messages of a job, and nobody can delete the log.
 
 Emails are sent through a Gmail address. Turn on 2-step verification for it, make an [app password](https://myaccount.google.com/apppasswords), and add `SMTP_USER` (the address) and `SMTP_PASSWORD` (the app password) to the Vercel project, then deploy again. Until then nobody new can become an admin. See `.env.example` for the optional settings.
 
-On your own computer no email is needed: letters are shown on the screen, and a button signs you in as a demo admin. Neither exists on the real site.
+On your own computer no email is needed: letters are shown on the screen, and a button logs you in as a demo admin. Neither exists on the real site.
 
 ### English and Bangla
 

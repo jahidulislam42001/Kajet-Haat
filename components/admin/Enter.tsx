@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { askAdmin, useWords, type Door } from "@/lib/admin";
 import { useAct } from "@/lib/store";
 import { Field, Letters, Warn } from "./Bits";
+import { Ways } from "./Ways";
 
 export function Enter({ door }: { door: Door }) {
   const { t } = useWords();
@@ -16,7 +16,7 @@ export function Enter({ door }: { door: Door }) {
   const box = <Field label={t("Email", "ইমেইল")} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />;
   return (
     <section className="page narrow stack">
-      <h1>{forgot ? t("Forgot your password?", "পাসওয়ার্ড ভুলে গেছেন?") : t("Admin sign in", "অ্যাডমিন হিসেবে ঢুকুন")}</h1>
+      {forgot ? <h1>{t("Forgot your password?", "পাসওয়ার্ড ভুলে গেছেন?")}</h1> : <Ways />}
       {forgot ? (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void act(async () => { await askAdmin("POST", "forgot", { email }); setSent(Date.now()); }); }}>
           <p>{t("Enter your email. We will send a link to set a new password.", "আপনার ইমেইল দিন। নতুন পাসওয়ার্ড দেওয়ার একটা লিংক পাঠাব।")}</p>
@@ -30,14 +30,14 @@ export function Enter({ door }: { door: Door }) {
           {box}
           <Field label={t("Password", "পাসওয়ার্ড")} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <Warn>{trouble}</Warn>
-          <button className="btn main" disabled={busy}>{busy ? t("Checking…", "দেখছি…") : t("Sign in", "ঢুকুন")}</button>
-          <div className="line"><Link className="textlink" href="/admin/join">{t("Want to be an admin?", "অ্যাডমিন হতে চান?")}</Link><button type="button" className="textlink" onClick={() => turn(true)}>{t("I forgot my password", "পাসওয়ার্ড ভুলে গেছি")}</button></div>
+          <button className="btn main" disabled={busy}>{busy ? t("Checking…", "দেখছি…") : t("Log in", "লগ ইন")}</button>
+          <button type="button" className="textlink" onClick={() => turn(true)}>{t("I forgot my password", "পাসওয়ার্ড ভুলে গেছি")}</button>
         </form>
       )}
       {door.local && !forgot && (
         <div className="tip stack">
           <p>{t("This is running on your own computer. You can look around without a password. The real site does not have this button.", "এটা আপনার নিজের কম্পিউটারে চলছে। পাসওয়ার্ড ছাড়াই ঘুরে দেখতে পারেন। আসল সাইটে এই বোতাম থাকবে না।")}</p>
-          <button type="button" className="btn plain small" disabled={busy} onClick={() => act(() => askAdmin("POST", "demo"))}>{t("Sign in as demo admin", "ডেমো অ্যাডমিন হিসেবে ঢুকুন")}</button>
+          <button type="button" className="btn plain small" disabled={busy} onClick={() => act(() => askAdmin("POST", "demo"))}>{t("Log in as demo admin", "ডেমো অ্যাডমিন হিসেবে লগ ইন")}</button>
         </div>
       )}
       {door.local && forgot && sent > 0 && <Letters again={sent} />}

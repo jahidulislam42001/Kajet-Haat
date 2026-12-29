@@ -16,7 +16,7 @@ function Person({ p, change, busy }: { p: AdminPerson; change: Change; busy: boo
   const [ask, setAsk] = useState<"ban" | "delete" | null>(null);
   const end = p.phone.slice(-4), w = p.worker;
   if (ask === "ban") return (
-    <Why title={t(`Ban ${p.name}?`, `${p.name}কে আটকাবেন?`)} note={t("They will be signed out everywhere and cannot sign in again. If they are a worker, nobody will see them. If a job is under way, the other person will be told. You can undo this later. They will see this reason when they try to sign in.", "সব ফোন থেকে বের হয়ে যাবেন, আর ঢুকতে পারবেন না। মিস্ত্রি হলে কেউ তাকে দেখবে না। চলতি কাজ থাকলে অন্য পক্ষ জেনে যাবেন। পরে আবার চালু করা যাবে। ঢুকতে চাইলে তিনি এই কারণটা দেখবেন।")}
+    <Why title={t(`Ban ${p.name}?`, `${p.name}কে আটকাবেন?`)} note={t("They will be logged out everywhere and cannot log in again. If they are a worker, nobody will see them. If a job is under way, the other person will be told. You can undo this later. They will see this reason when they try to log in.", "সব ফোন থেকে বের হয়ে যাবেন, আর ঢুকতে পারবেন না। মিস্ত্রি হলে কেউ তাকে দেখবে না। চলতি কাজ থাকলে অন্য পক্ষ জেনে যাবেন। পরে আবার চালু করা যাবে। ঢুকতে চাইলে তিনি এই কারণটা দেখবেন।")}
       reasons={BAN_REASONS.map((r) => t(...r))} button={t("Ban", "আটকে দিন")} busy={busy} onBack={() => setAsk(null)} onSend={(reason) => void change("ban", { reason }).then((ok) => { if (ok) setAsk(null); })} />
   );
   if (ask === "delete") return (

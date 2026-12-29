@@ -10,11 +10,11 @@ import { Enter } from "./Enter";
 
 const PAGES: Record<string, [en: string, bn: string]> = {
   "/admin": ["Overview", "এক নজরে"], "/admin/people": ["People", "মানুষ"], "/admin/jobs": ["Jobs", "কাজ"], "/admin/database": ["Database", "ডাটাবেজ"], "/admin/log": ["Log", "লগ"],
-  "/admin/me": ["My profile", "আমার প্রোফাইল"], "/admin/join": ["Want to be an admin?", "অ্যাডমিন হতে চান?"], "/admin/request": ["Admin request", "অ্যাডমিন অনুরোধ"], "/admin/password": ["Set a new password", "নতুন পাসওয়ার্ড দিন"],
+  "/admin/me": ["My profile", "আমার প্রোফাইল"], "/admin/signup": ["Sign up", "সাইন আপ"], "/admin/request": ["New admin", "নতুন অ্যাডমিন"], "/admin/password": ["Set a new password", "নতুন পাসওয়ার্ড দিন"],
 };
 const MENU = [["/admin", "book"], ["/admin/people", "people"], ["/admin/jobs", "work"], ["/admin/database", "store"], ["/admin/log", "now"]];
 /** Pages for somebody who is not an admin yet, or who came from an email. */
-const OPEN = ["/admin/join", "/admin/request", "/admin/password"];
+const OPEN = ["/admin/signup", "/admin/request", "/admin/password"];
 
 /** English or Bangla, on every admin page. Each browser remembers its own. */
 function Tongue() {
@@ -32,7 +32,8 @@ export function Frame({ children }: { children: React.ReactNode }) {
   const { door, trouble } = useDoor();
   const { t, lang, brand } = useWords();
   const me = door?.me;
-  const title = `${t(...(PAGES[path] ?? PAGES["/admin"]))} | ${t(`${brand} admin`, `${brand} অ্যাডমিন`)}`;
+  const outside = door && !me && !OPEN.includes(path);
+  const title = `${outside ? t("Log in", "লগ ইন") : t(...(PAGES[path] ?? PAGES["/admin"]))} | ${t(`${brand} admin`, `${brand} অ্যাডমিন`)}`;
   useEffect(() => {
     // Next writes the page's English title a moment after a page has loaded, so ours is put back whenever that happens.
     const say = () => { if (location.pathname.startsWith("/admin") && document.title !== title) document.title = title; };

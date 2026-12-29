@@ -26,8 +26,8 @@ const STATUS: Record<JobStatus, string> = { open: "Waiting for an answer", accep
 const DAY: Record<Day, string> = { now: "Right now", today: "Today", tomorrow: "Tomorrow" };
 const MOOD: Record<1 | 2 | 3, Both> = { 3: ["Happy", "খুশি"], 2: ["Okay", "মোটামুটি"], 1: ["Unhappy", "অখুশি"] };
 const SHELF: Record<string, Both> = {
-  people: ["People", "মানুষ"], jobs: ["Jobs", "কাজ"], files: ["Photos and voice", "ছবি আর কথা"], signins: ["Signed-in phones", "ঢুকে থাকা ফোন"],
-  admins: ["Admins", "অ্যাডমিন"], adminins: ["Signed-in admins", "ঢুকে থাকা অ্যাডমিন"], links: ["Emailed links", "ইমেইলের লিংক"],
+  people: ["People", "মানুষ"], jobs: ["Jobs", "কাজ"], files: ["Photos and voice", "ছবি আর কথা"], signins: ["Logged-in phones", "ঢুকে থাকা ফোন"],
+  admins: ["Admins", "অ্যাডমিন"], adminins: ["Logged-in admins", "ঢুকে থাকা অ্যাডমিন"], links: ["Emailed links", "ইমেইলের লিংক"],
 };
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 

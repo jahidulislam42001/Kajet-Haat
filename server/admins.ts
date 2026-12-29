@@ -1,7 +1,7 @@
 /**
  * Who runs the site. An admin account is apart from customers and workers: a name, an email and a password.
- * Anyone may ask for one, but the request goes to the site's own mailbox, and only somebody who can read that
- * mailbox can approve it. The same emailed link takes the access away again later.
+ * Anyone may sign up, but the owner gets an email about it, and nobody gets in before the owner says yes. The same
+ * emailed link takes the access away again later. The owner's own account needs only the emailed code.
  */
 import { randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { Admin, AdminLink, AdminLog, AdminSession, File, isDuplicate, Limit, new
 import { fileUrl, keepPhoto } from "./files.ts";
 import { langNow, says, t } from "./lang.ts";
 import { cookie, hashSecret, limit, secretFits, sha, tokenIn } from "./login.ts";
-import { limitMail, mailReady, needMail, onThisComputer, sendApproved, sendCode, sendPasswordLink, sendRejected, sendReview } from "./mail.ts";
+import { limitMail, mailReady, needMail, onThisComputer, owner, sendApproved, sendCode, sendPasswordLink, sendRejected, sendReview } from "./mail.ts";
 import { badInput, Trouble } from "./trouble.ts";
 import type { AdminMe } from "../lib/admin-types.ts";
 
@@ -49,7 +49,7 @@ export async function signUp(input: unknown, ip: string) {
 }
 
 /** The right code proves the address is theirs, so from here on the answer may say what is known about it. */
-export async function enterCode(input: unknown, ip: string): Promise<{ status: "pending" | "rejected" | "exists" }> {
+export async function enterCode(input: unknown, ip: string): Promise<{ status: "pending" | "rejected" | "exists"; owner?: undefined } | { status: "approved"; owner: AdminDoc }> {
   const { ticket, code } = z.object({ ticket: Token, code: z.string().regex(/^\d{6}$/, says("The code has 6 digits.", "কোডে ৬টা সংখ্যা লাগবে।")) }).parse(input);
   await limit("admin-link", ip, 60, 15 * MINUTE);
   const which = { _id: sha(ticket), kind: "code" as const, expiresAt: { $gt: new Date() } };
@@ -59,13 +59,15 @@ export async function enterCode(input: unknown, ip: string): Promise<{ status: "
   if (row.signup.code !== sha(`${ticket}:${code}`)) throw badInput(t("The code does not match. Look at the newest email.", "কোডটা মিলছে না। সবচেয়ে নতুন ইমেইলটা দেখুন।"));
   if (!(await AdminLink.findOneAndDelete(which).lean())) throw badInput(t("The code was already used.", "কোডটা আগেই ব্যবহার হয়েছে।"));
   const { email, name, passwordHash, lang } = row.signup;
-  // Asking again while waiting corrects a mistake in the name or password.
-  const save = () => Admin.findOneAndUpdate({ email, status: "pending" }, { $set: { name, passwordHash, lang }, $setOnInsert: { _id: newId(), createdAt: new Date() } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean();
+  // Signing up again while waiting corrects a mistake in the name or password. The code came out of the owner's mailbox,
+  // which is where the yes would come from, so the owner does not have to ask themself.
+  const own = email === owner();
+  const save = () => Admin.findOneAndUpdate({ email, status: own ? { $ne: "approved" as const } : "pending" }, { $set: { name, passwordHash, lang, ...(own && { status: "approved" as const }) }, $setOnInsert: { _id: newId(), createdAt: new Date() } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean();
   let a: AdminDoc | null;
-  try { a = await save(); } catch (e) { if (!isDuplicate(e)) throw e; a = await Admin.findOne({ email }).lean(); }
+  try { a = await save(); if (own) return { status: "approved", owner: a! }; } catch (e) { if (!isDuplicate(e)) throw e; a = await Admin.findOne({ email }).lean(); }
   if (a!.status === "rejected") return { status: "rejected" };
   if (a!.status === "approved") return { status: "exists" };
-  await limit("admin-ask", "day", 30, DAY, t("Many people asked to be an admin today. Try again tomorrow.", "আজ অনেকে অ্যাডমিন হতে চেয়েছেন। কালকে আবার চেষ্টা করুন।")); // strangers cannot flood the mailbox
+  await limit("admin-ask", "day", 30, DAY, t("Many people signed up today. Try again tomorrow.", "আজ অনেকে সাইন আপ করেছেন। কালকে আবার চেষ্টা করুন।")); // strangers cannot flood the mailbox
   const token = secret();
   await AdminLink.create({ _id: sha(token), kind: "review", adminId: a!._id, expiresAt: new Date(Date.now() + 3650 * DAY) });
   await sendReview(a!, token);
@@ -114,7 +116,7 @@ export async function enterAdmin(input: unknown, ip: string): Promise<AdminDoc> 
   await Limit.deleteOne({ _id: tries });
   // Said only to somebody who knows the password.
   if (a!.status === "pending") throw new Trouble(403, "pending", t("Your account is still waiting for approval. You will get an email when it is approved.", "আপনার অ্যাকাউন্ট এখনো অনুমোদনের অপেক্ষায়। অনুমোদন হলে ইমেইল পাবেন।"));
-  if (!allowed(a)) throw new Trouble(403, "rejected", t("This account can no longer sign in.", "এই অ্যাকাউন্ট দিয়ে আর ঢোকা যাবে না।"));
+  if (!allowed(a)) throw new Trouble(403, "rejected", t("This account can no longer log in.", "এই অ্যাকাউন্ট দিয়ে আর লগ ইন করা যাবে না।"));
   return a;
 }
 export async function stayAdmin(r: Request, adminId: string) {
@@ -136,7 +138,7 @@ export async function whichAdmin(r: Request): Promise<{ admin: AdminDoc; session
   if (Date.now() - (a.lastSeen?.getTime() ?? 0) > 5 * MINUTE) await Admin.updateOne({ _id: a._id }, { $set: { lastSeen: new Date() } });
   return { admin: a, session: session! };
 }
-/** What the sign-in page needs to know. */
+/** What the log-in page needs to know. The owner's address is not part of it. */
 export const door = () => ({ mail: mailReady(), local: onThisComputer() });
 
 /** For looking around on your own computer without setting up emails. There is no such door on the real site. */

@@ -310,3 +310,38 @@ test("an admin can work in English, while the other side still reads Bangla", as
   assert.equal(WORDS.en.job(stop.about, stop.target), "Plumber, Sara"); assert.equal(WORDS.bn.job(stop.about, stop.target), "পানির মিস্ত্রি, Sara");
   assert.equal(log.at(-1)!.who, "", "approved from the mailbox");
 });
+
+test("the owner is let in after the code alone, and no other admin can delete them", async () => {
+  process.env.ADMIN_INBOX = " Owner@Example.com ";
+  try {
+    const b = browser(), email = "owner@example.com", signUp = { name: "মালিক", email, password: PASSWORD };
+    const start = async (who = signUp) => ({ ticket: (await b.ask("POST", "admin/signup", who)).body.ticket as string, code: letters()[0].code! });
+    const first = await start();
+    assert.equal((await b.ask("POST", "admin/signup/code", { ...first, code: first.code === "111111" ? "222222" : "111111" })).status, 400, "not without the code");
+    assert.equal(await Admin.countDocuments(), 0);
+    const r = await b.ask("POST", "admin/signup/code", first);
+    assert.equal(r.body.me.email, email);
+    assert.equal(letters().length, 1, "nobody has to be asked");
+    assert.equal((await b.ask("GET", "admin/overview")).status, 200, "logged in at once");
+
+    // Signing up a second time does not quietly replace the password.
+    const again = await start({ ...signUp, password: "onno-chabi-55" });
+    assert.equal((await browser().ask("POST", "admin/signup/code", again)).body.status, "exists");
+    assert.equal((await browser().ask("POST", "admin/login", { email, password: "onno-chabi-55" })).status, 401);
+    assert.equal((await browser().ask("POST", "admin/login", { email, password: PASSWORD })).status, 200);
+
+    // Everybody else still needs the owner's yes, which is asked for in the owner's mailbox.
+    const other = browser(), more = (await other.ask("POST", "admin/signup", { ...signUp, email: "owner+1@example.com" })).body;
+    const asked = await other.ask("POST", "admin/signup/code", { ticket: more.ticket, code: letters()[0].code });
+    assert.deepEqual(asked.body, { status: "pending" }); assert.equal(asked.raw.headers.get("set-cookie"), null);
+    assert.equal(letters()[0].to, email);
+    assert.equal((await other.ask("GET", "admin/overview")).status, 401);
+    await Admin.updateOne({ email: "owner+1@example.com" }, { $set: { status: "approved" } });
+    assert.equal((await other.ask("POST", "admin/login", { email: "owner+1@example.com", password: PASSWORD })).status, 200);
+    const rows = (await other.ask("GET", "admin/records/admins")).body as Rows;
+    assert.equal(rows.free, 0); assert.ok(rows.items.every((x) => x.kept));
+    assert.equal((await other.ask("POST", "admin/records/admins", { id: r.body.me.id })).status, 409);
+    assert.equal(await Admin.countDocuments({ email }), 1);
+    assert.doesNotMatch(JSON.stringify((await browser().ask("GET", "admin/door")).body), /owner@/, "the address is not shown to strangers");
+  } finally { delete process.env.ADMIN_INBOX; }
+});

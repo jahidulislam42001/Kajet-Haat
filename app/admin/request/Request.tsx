@@ -17,12 +17,12 @@ export function Request() {
   const token = () => window.location.hash.slice(1); // after the #, so it is not sent to any server by itself
   useEffect(() => { void act(async () => setA(await askAdmin("POST", "request", { token: token() }))); }, [act]);
   const decide = (yes: boolean) => act(async () => { setA(await askAdmin("POST", "request/decide", { token: token(), yes })); setDone(true); });
-  if (!a) return <section className="page narrow stack"><h1>{t("Admin request", "অ্যাডমিন অনুরোধ")}</h1>{trouble ? <Warn>{trouble}</Warn> : <p role="status">{t("Loading…", "দেখছি…")}</p>}</section>;
+  if (!a) return <section className="page narrow stack"><h1>{t("New admin", "নতুন অ্যাডমিন")}</h1>{trouble ? <Warn>{trouble}</Warn> : <p role="status">{t("Loading…", "দেখছি…")}</p>}</section>;
   const yes = <button key="y" type="button" className="btn main" disabled={busy} onClick={() => decide(true)}>{a.status === "rejected" ? t("Approve now", "এখন অনুমোদন দিন") : t("Yes, approve", "হ্যাঁ, অনুমোদন দিন")}</button>;
   const reject = <button key="n" type="button" className="btn stop" disabled={busy} onClick={() => decide(false)}>{a.status === "approved" ? t("Remove as admin", "অ্যাডমিন থেকে বাদ দিন") : t("Refuse", "ফিরিয়ে দিন")}</button>;
   return (
     <section className="page narrow stack">
-      <h1>{a.status === "approved" ? t(`${a.name} is now an admin`, `${a.name} এখন অ্যাডমিন`) : a.status === "rejected" ? t(`${a.name} is not an admin`, `${a.name} অ্যাডমিন নন`) : t(`${a.name} wants to be an admin`, `${a.name} অ্যাডমিন হতে চান`)}</h1>
+      <h1>{a.status === "approved" ? t(`${a.name} is now an admin`, `${a.name} এখন অ্যাডমিন`) : a.status === "rejected" ? t(`${a.name} is not an admin`, `${a.name} অ্যাডমিন নন`) : t(`${a.name} signed up as an admin`, `${a.name} অ্যাডমিন হিসেবে সাইন আপ করেছেন`)}</h1>
       <Facts rows={[[t("Name", "নাম"), a.name], [t("Email", "ইমেইল"), a.email], [t("Status", "অবস্থা"), a.status === "approved" ? <Mark key="a" tone="good">{t("Approved", "অনুমোদিত")}</Mark> : a.status === "rejected" ? <Mark key="r" tone="bad">{t("Refused", "ফিরিয়ে দেওয়া হয়েছে")}</Mark> : <Mark key="p" tone="wait">{t("Waiting", "অপেক্ষায়")}</Mark>]]} />
       {done && <p className="tip" role="status">{t("Done. If you change your mind later, use the link in the same email again.", "হয়ে গেছে। পরে মত বদলালে একই ইমেইলের লিংকে আবার চাপ দিন।")}</p>}
       {a.status === "pending" && <p>{t("Admins can see people’s names and numbers, and can ban and delete them. Approve only somebody you know.", "অ্যাডমিন মানুষের নাম আর নম্বর দেখতে পান, কাউকে আটকাতে আর মুছতে পারেন। চেনা মানুষ হলে তবেই অনুমোদন দিন।")}</p>}

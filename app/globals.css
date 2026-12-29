@@ -172,7 +172,6 @@ audio { width: 100%; }
 .foot b { font-size: 19px; width: 100%; }
 .foot a { display: inline-flex; align-items: center; min-height: 44px; font-size: 17px; color: #dbe7e6; text-decoration: none; }
 .foot a:hover, .foot a[aria-current] { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
-.foot p { font-size: 15px; color: #b4c8c7; }
 body:has(.ask, .live) .foot { display: none; }
 main:not(:has(.crew)) + .foot { margin-top: 40px; }
 

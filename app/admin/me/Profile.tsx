@@ -33,7 +33,7 @@ function Form({ me }: { me: AdminMe }) {
         <button className="btn main" disabled={busy}>{busy ? t("Saving…", "সেভ হচ্ছে…") : t("Save", "সেভ করুন")}</button>
       </form>
       <Password />
-      <button type="button" className="textlink" onClick={() => void act(() => askAdmin("DELETE", "login"))}>{t("Sign out of admin", "অ্যাডমিন থেকে বের হন")}</button>
+      <button type="button" className="textlink" onClick={() => void act(() => askAdmin("DELETE", "login"))}>{t("Log out", "লগ আউট")}</button>
     </section>
   );
 }
@@ -50,7 +50,7 @@ function Password() {
         <Field label={t("Current password", "এখনকার পাসওয়ার্ড")} type="password" required autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} />
         <Field label={t("New password", "নতুন পাসওয়ার্ড")} type="password" required minLength={8} autoComplete="new-password" note={t("At least 8 characters", "অন্তত ৮টা অক্ষর")} value={password} onChange={(e) => setPassword(e.target.value)} />
         <Warn>{trouble}</Warn>
-        {saved && <p className="tip" role="status">{t("Password changed. You are signed out on every other phone and computer.", "পাসওয়ার্ড বদলেছে। অন্য সব ফোন আর কম্পিউটার থেকে বের হয়ে গেছেন।")}</p>}
+        {saved && <p className="tip" role="status">{t("Password changed. You are logged out on every other phone and computer.", "পাসওয়ার্ড বদলেছে। অন্য সব ফোন আর কম্পিউটার থেকে বের হয়ে গেছেন।")}</p>}
         <button className="btn plain" disabled={busy}>{t("Change password", "পাসওয়ার্ড বদলান")}</button>
       </form>
     </details>

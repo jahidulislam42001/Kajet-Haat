@@ -17,8 +17,8 @@ export const onThisComputer = () => process.env.KAJER_HAAT_LOCAL === "1" && !pro
 
 const user = () => process.env.SMTP_USER ?? "";
 const password = () => (process.env.SMTP_PASSWORD ?? "").replace(/\s/g, ""); // Google shows app passwords with spaces
-/** The mailbox that decides who becomes an admin. */
-const inbox = () => process.env.ADMIN_INBOX || user() || "admin-inbox@kajer-haat.example";
+/** The owner's address. Its mailbox decides who becomes an admin, so whoever can open it needs nobody else's yes. */
+export const owner = () => (process.env.ADMIN_INBOX || user() || "owner@kajer-haat.example").trim().toLowerCase();
 
 /** Where links in emails point. Never taken from the request, which a visitor controls. */
 function siteUrl() {
@@ -88,24 +88,24 @@ async function send(to: string, lang: Lang, write: (w: Words) => Text) {
 
 export const sendCode = (to: string, code: string) => send(to, langNow(), ({ t, brand }) => ({
   subject: t(`${code} is your ${brand} code`, `${code} আপনার কাজের হাট কোড`), title: t("Your code", "আপনার কোড"), code,
-  lines: [t("Enter this code on the admin account page. It shows that this email is yours.", "অ্যাডমিন অ্যাকাউন্টের পাতায় এই কোডটা বসান। এতে বোঝা যাবে ইমেইলটা আপনারই।")],
+  lines: [t("Enter this code on the sign-up page. It shows that this email is yours.", "সাইন আপের পাতায় এই কোডটা বসান। এতে বোঝা যাবে ইমেইলটা আপনারই।")],
   end: t("The code works for 30 minutes. If you did not ask for it, ignore this email and do not give the code to anyone.", "কোডটা ৩০ মিনিট চলবে। আপনি না চেয়ে থাকলে এই ইমেইল ভুলে যান, কোডটা কাউকে দেবেন না।"),
 }));
 /** Links carry their secret after the #, which browsers do not send, so it never lands in a server's log. */
-export const sendReview = (who: { name: string; email: string }, token: string) => send(inbox(), "en", ({ t }) => ({
-  subject: t("New admin: approve or refuse", "নতুন অ্যাডমিন: অনুমোদন দিন বা ফিরিয়ে দিন"), title: t("Somebody wants to be an admin", "একজন অ্যাডমিন হতে চান"),
+export const sendReview = (who: { name: string; email: string }, token: string) => send(owner(), "en", ({ t }) => ({
+  subject: t("New admin: approve or refuse", "নতুন অ্যাডমিন: অনুমোদন দিন বা ফিরিয়ে দিন"), title: t("Somebody signed up as an admin", "একজন অ্যাডমিন হিসেবে সাইন আপ করেছেন"),
   lines: [t("They have proved that this email is theirs. As an admin they can see people’s names and numbers, and can ban and delete them. Approve only somebody you know.", "ইনি নিজের ইমেইল যাচাই করেছেন। অ্যাডমিন হলে মানুষের নাম আর নম্বর দেখতে পাবেন, কাউকে আটকাতে বা মুছতে পারবেন। চেনা মানুষ হলে তবেই অনুমোদন দিন।")],
   facts: [`${t("Name", "নাম")}: ${who.name}`, `${t("Email", "ইমেইল")}: ${who.email}`],
   links: [{ text: t("Approve", "অনুমোদন দিন"), path: `/admin/request?do=yes#${token}` }, { text: t("Refuse", "ফিরিয়ে দিন"), path: `/admin/request?do=no#${token}` }],
   end: t("You will be asked once more after you press. Keep this email: the same link can take the admin access away later. Do not forward it.", "চাপ দিলে আরেকবার জিজ্ঞেস করা হবে। ইমেইলটা রেখে দিন, পরে এই লিংক দিয়েই অ্যাডমিন বাদ দিতে পারবেন। কাউকে ফরোয়ার্ড করবেন না।"),
 }));
 export const sendApproved = (to: string, lang: Lang) => send(to, lang, ({ t, brand }) => ({
-  subject: t(`You are now a ${brand} admin`, "আপনি এখন কাজের হাটের অ্যাডমিন"), title: t("You have been approved", "আপনার অনুমোদন হয়েছে"), lines: [t("You can now sign in with your email and password.", "নিজের ইমেইল আর পাসওয়ার্ড দিয়ে এখন ঢুকতে পারবেন।")],
-  links: [{ text: t("Go to the admin page", "অ্যাডমিন পাতায় যান"), path: "/admin" }], end: t("If you forget your password, press “I forgot my password” on the sign-in page.", "পাসওয়ার্ড ভুলে গেলে ঢোকার পাতায় “পাসওয়ার্ড ভুলে গেছি” লেখায় চাপ দিন।"),
+  subject: t(`You are now a ${brand} admin`, "আপনি এখন কাজের হাটের অ্যাডমিন"), title: t("You have been approved", "আপনার অনুমোদন হয়েছে"), lines: [t("You can now log in with your email and password.", "নিজের ইমেইল আর পাসওয়ার্ড দিয়ে এখন লগ ইন করতে পারবেন।")],
+  links: [{ text: t("Go to the admin page", "অ্যাডমিন পাতায় যান"), path: "/admin" }], end: t("If you forget your password, press “I forgot my password” on the log-in page.", "পাসওয়ার্ড ভুলে গেলে লগ ইন পাতায় “পাসওয়ার্ড ভুলে গেছি” লেখায় চাপ দিন।"),
 }));
 export const sendRejected = (to: string, lang: Lang) => send(to, lang, ({ t, brand }) => ({
-  subject: t(`Your ${brand} admin request`, "কাজের হাটের অ্যাডমিন অনুরোধ"), title: t("Your request was not accepted", "অনুরোধটা রাখা গেল না"), lines: [t("Your request to be an admin was not approved.", "আপনার অ্যাডমিন হওয়ার অনুরোধ অনুমোদন পায়নি।")],
-  end: t("You can still use the site as before. If you did not ask for this, ignore this email.", "সাইটটা আগের মতোই ব্যবহার করতে পারবেন। আপনি অনুরোধ না করে থাকলে এই ইমেইল ভুলে যান।"),
+  subject: t(`Your ${brand} admin account`, "কাজের হাটের অ্যাডমিন অ্যাকাউন্ট"), title: t("Not approved", "অনুমোদন হয়নি"), lines: [t("The admin account you signed up for was not approved.", "আপনার অ্যাডমিন অ্যাকাউন্টের অনুমোদন হয়নি।")],
+  end: t("You can still use the site as before. If you did not sign up, ignore this email.", "সাইটটা আগের মতোই ব্যবহার করতে পারবেন। আপনি সাইন আপ না করে থাকলে এই ইমেইল ভুলে যান।"),
 }));
 export const sendPasswordLink = (to: string, token: string) => send(to, langNow(), ({ t, brand }) => ({
   subject: t(`${brand}: set a new password`, "কাজের হাট: নতুন পাসওয়ার্ড দিন"), title: t("Set a new password", "নতুন পাসওয়ার্ড দিন"), lines: [t("Somebody, probably you, asked for a new password for the admin account.", "কেউ একজন, হয়তো আপনিই, অ্যাডমিন অ্যাকাউন্টের নতুন পাসওয়ার্ড চেয়েছেন।")],

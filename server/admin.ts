@@ -148,7 +148,7 @@ export async function answerAdmin(r: Request, path: string, ip: string, readBody
     case "POST login": return inside(await admins.enterAdmin(await readBody(), ip));
     case "POST demo": return inside(await admins.enterDemo());
     case "POST signup": return { body: await admins.signUp(await readBody(), ip) };
-    case "POST signup/code": return { body: await admins.enterCode(await readBody(), ip) };
+    case "POST signup/code": { const { status, owner } = await admins.enterCode(await readBody(), ip); return owner ? inside(owner) : { body: { status } }; }
     case "POST request": return { body: await admins.seeRequest(await readBody(), ip) };
     case "POST request/decide": return { body: await admins.decide(await readBody(), ip) };
     case "POST forgot": await admins.forgotPassword(await readBody(), ip); return { body: { ok: true } };
@@ -158,7 +158,7 @@ export async function answerAdmin(r: Request, path: string, ip: string, readBody
   }
 
   const who = await admins.whichAdmin(r);
-  if (!who) throw new Trouble(401, "admin_only", t("Sign in as an admin first.", "আগে অ্যাডমিন হিসেবে ঢুকুন।"));
+  if (!who) throw new Trouble(401, "admin_only", t("Log in first.", "আগে লগ ইন করুন।"));
   const { admin, session } = who;
   const look = () => Look.parse(Object.fromEntries(new URL(r.url).searchParams));
   switch (at) {
