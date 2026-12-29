@@ -1,12 +1,12 @@
 /** Workers and jobs: who is free, who said yes, and what each person is allowed to see. */
 import type { QueryFilter } from "mongoose";
 import { z } from "zod";
-import { File, isDuplicate, Job, newId, Session, User, type JobDoc, type UserDoc } from "./db.ts";
+import { File, HiddenSample, isDuplicate, Job, newId, Session, User, type JobDoc, type UserDoc } from "./db.ts";
 import { fileUrl, keepPhoto, keepVoice } from "./files.ts";
 import { limit } from "./login.ts";
 import { badInput, tooLate, Trouble } from "./trouble.ts";
 import { AREAS } from "../lib/areas.ts";
-import { findWorkers as sampleWorkers, workerById as sampleById } from "../lib/people.ts";
+import { findWorkers as sampleWorkers, workerById as sampleById, WORKERS as SAMPLES } from "../lib/people.ts";
 import { tradeById, TRADES, type TradeId } from "../lib/trades.ts";
 import type { Day, Job as JobView, JobWorker, Me, Offer, Worker } from "../lib/types.ts";
 import { firstName } from "../lib/words.ts";
@@ -34,8 +34,13 @@ const dayNow = (j: JobDoc): Day => (j.day === "tomorrow" && dhakaDay(Date.now())
 const TradeInput = z.enum(TRADES.map((t) => t.id) as [TradeId, ...TradeId[]]);
 const AreaInput = z.enum(AREAS.map((a) => a.id) as [string, ...string[]]);
 
-const sampleList = (trade: TradeId, area: string): Worker[] =>
-  samplesOn() ? sampleWorkers(trade, area).map((w) => ({ ...w, photo: null, sample: true })) : [];
+/** Sample workers an admin has taken off the site. */
+const hiddenSamples = async () => new Set(await HiddenSample.distinct("_id"));
+async function sampleList(trade: TradeId, area: string, connected = true): Promise<Worker[]> {
+  if (!samplesOn()) return [];
+  const hidden = connected ? await hiddenSamples() : new Set<string>();
+  return sampleWorkers(trade, area).filter((w) => !hidden.has(w.id)).map((w) => ({ ...w, photo: null, sample: true }));
+}
 
 /** Working today, does this work, in this area. */
 const fits = (trade: TradeId, area: string) => ({ bannedAt: null, "worker.on": true, "worker.area": area, "worker.trades": trade });
@@ -56,7 +61,7 @@ const asWorker = (u: UserDoc, trade: TradeId, r?: { jobs: number; happy: number 
 /** Real workers who can come now, the ones who made most people happy first. Samples only when there is nobody real. */
 export async function listWorkers(trade: unknown, area: unknown, connected: boolean): Promise<Worker[]> {
   const t = TradeInput.parse(trade), a = AreaInput.parse(area);
-  if (!connected) return sampleList(t, a);
+  if (!connected) return sampleList(t, a, false);
   const found = await User.find(fits(t, a)).sort({ createdAt: 1 }).limit(100).lean();
   const ids = found.map((u) => u._id);
   const [busy, done] = await Promise.all([busyOnes(ids), record(ids)]);
@@ -67,7 +72,7 @@ export async function listWorkers(trade: unknown, area: unknown, connected: bool
 export async function oneWorker(id: string | undefined, trade: TradeId): Promise<Worker | null> {
   if (!id) return null;
   const s = sampleById(id);
-  if (s) return samplesOn() && s.trade === trade ? { ...s, photo: null, sample: true } : null;
+  if (s) return samplesOn() && s.trade === trade && !(await HiddenSample.exists({ _id: s.id })) ? { ...s, photo: null, sample: true } : null;
   const u = await User.findOne({ _id: String(id), "worker.trades": trade, bannedAt: null }).lean();
   return u ? asWorker(u, trade, (await record([u._id])).get(u._id)) : null;
 }
@@ -115,7 +120,7 @@ export async function makeJob(user: UserDoc, input: unknown): Promise<string> {
       throw tooLate(`${firstName(w.name)} এখন আসতে পারবেন না। অন্য কাউকে ডাকুন।`);
     ({ area, fee } = w);
   } else if (!(await User.exists({ ...fits(j.trade, area), _id: { $ne: user._id } }))) {
-    const s = sampleList(j.trade, area)[0];
+    const [s] = await sampleList(j.trade, area);
     if (!s) throw tooLate("এই এলাকায় এখনো কেউ নাম লেখাননি। অন্য এলাকা দেখুন।");
     sampleId = s.id; fee = s.fee;
   }
@@ -219,11 +224,12 @@ export async function seeMe(u: UserDoc): Promise<Me> {
   await passTime({ customerId: u._id });
   const [jobs, worker] = await Promise.all([Job.find({ customerId: u._id }).sort({ createdAt: -1 }).limit(30).lean(), u.worker ? seeWork(u) : null]);
   const ids = [...new Set(jobs.flatMap((j) => [j.askedId, j.workerId]).filter((x): x is string => Boolean(x) && !sampleById(x)))];
-  const people = new Map((await User.find({ _id: { $in: ids } }).lean()).map((p) => [p._id, p]));
+  const [found, hidden] = await Promise.all([User.find({ _id: { $in: ids } }).lean(), hiddenSamples()]);
+  const people = new Map(found.map((p) => [p._id, p]));
   const card = (id: string | null, phoneToo: boolean): JobWorker | null => {
     if (!id) return null;
     const s = sampleById(id);
-    if (s) return { id, name: s.name, look: s.look, photo: null, sample: true, phone: null, gone: false };
+    if (s) return { id, name: s.name, look: s.look, photo: null, sample: true, phone: null, gone: hidden.has(id) };
     const p = people.get(id);
     if (!p?.worker) return { id, name: "মিস্ত্রি", look: 2, photo: null, sample: false, phone: null, gone: true };
     return { id, name: p.name, look: p.worker.look, photo: fileUrl(p.worker.photoId), sample: false, phone: phoneToo ? p.phone : null, gone: Boolean(p.bannedAt) };
@@ -303,6 +309,19 @@ export async function ban(u: UserDoc, reason: string) {
   await leaveJobs(u);
   return true;
 }
+/** Every sample worker the site may show, the hidden ones first so they are easy to bring back. */
+export async function allSamples() {
+  if (!samplesOn()) return [];
+  const hidden = await hiddenSamples();
+  return SAMPLES.map((w) => ({ ...w, hidden: hidden.has(w.id) })).sort((a, b) => Number(b.hidden) - Number(a.hidden));
+}
+/** Takes a sample worker off the site. Whoever has called them is told that nobody is coming. False when it was already done. */
+export async function hideSample(id: string) {
+  try { await HiddenSample.create({ _id: id }); } catch (e) { if (isDuplicate(e)) return false; throw e; }
+  await Job.updateMany({ sampleId: id, status: { $in: ["open", "accepted"] } }, { $set: { status: "missed", workerId: null } });
+  return true;
+}
+export const showSample = async (id: string) => (await HiddenSample.deleteOne({ _id: id })).deletedCount > 0;
 /** Ends a job that is under way. Both people are told, the customer also why. */
 export async function stopJob(id: string, reason: string) {
   // $literal, so a reason that begins with $ is not taken for the name of a field.

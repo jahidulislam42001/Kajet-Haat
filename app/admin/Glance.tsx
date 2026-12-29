@@ -11,9 +11,9 @@ export function Glance() {
   const me = useDoor().door?.me;
   const { data: o, trouble, reload } = useAsk<Overview>("overview");
   if (trouble) return <Broken text={trouble} retry={reload} />;
-  const sums: [string, string, string][] = o ? [
+  const sums: [string, string, string, React.ReactNode?][] = o ? [
     [t("People", "মানুষ"), num(o.people), o.newPeople ? t(`${num(o.newPeople)} new this week`, `এই সপ্তাহে নতুন ${num(o.newPeople)} জন`) : t("Nobody new this week", "এই সপ্তাহে নতুন কেউ নেই")],
-    [t("Workers", "মিস্ত্রি"), num(o.workers), t(`${num(o.workersOn)} working today`, `আজ কাজে আছেন ${num(o.workersOn)} জন`)],
+    [t("Workers", "মিস্ত্রি"), num(o.workers), t(`${num(o.workersOn)} working today`, `আজ কাজে আছেন ${num(o.workersOn)} জন`), o.samples > 0 && <Link href="/admin/people?show=sample">{t(`and ${num(o.samples)} samples`, `আর নমুনা ${num(o.samples)} জন`)}</Link>],
     [t("Finished jobs", "শেষ হওয়া কাজ"), num(o.done), o.doneThisWeek ? t(`${num(o.doneThisWeek)} this week`, `এই সপ্তাহে ${num(o.doneThisWeek)}টা`) : t("None this week", "এই সপ্তাহে একটাও না")],
     [t("Paid to workers", "মিস্ত্রিরা পেয়েছেন"), taka(o.money), t("From all finished jobs", "সব শেষ হওয়া কাজ মিলে")],
   ] : [];
@@ -29,7 +29,7 @@ export function Glance() {
         <div className="cover-in">
           <h1>{t("Overview", "এক নজরে")}</h1>
           {me && !me.role && <p>{t("Add your photo and role so other admins know who you are.", "আপনার ছবি আর দায়িত্ব দিন, যাতে অন্য অ্যাডমিনরা আপনাকে চেনেন।")} <Link href="/admin/me">{t("Set up your profile", "প্রোফাইল সাজান")}</Link></p>}
-          <dl className="sums" aria-busy={!o}>{sums.map(([k, v, more]) => <div key={k}><dt>{k}</dt><dd>{v}</dd><dd>{more}</dd></div>)}</dl>
+          <dl className="sums" aria-busy={!o}>{sums.map(([k, v, more, also]) => <div key={k}><dt>{k}</dt><dd>{v}</dd><dd>{more}</dd>{also && <dd>{also}</dd>}</div>)}</dl>
         </div>
       </section>
       {o && (

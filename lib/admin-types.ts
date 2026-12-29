@@ -8,9 +8,14 @@ export type Letter = { to: string; subject: string; lines: string[]; code: strin
 
 export type Page<T> = { items: T[]; total: number; page: number; pages: number };
 
+/** `samples` of the `total` are sample workers. */
+export type People = Page<AdminPerson> & { samples: number };
+
 export type AdminPerson = {
   id: string; name: string; phone: string; area: string; createdAt: number;
   banned: { at: number; reason: string } | null; checked: boolean;
+  /** A made-up worker, with no number, joining date or earnings. `hidden` when an admin took them off the site. */
+  sample: { hidden: boolean } | null;
   /** How many times they called somebody. */
   calls: number;
   worker: { trades: TradeId[]; area: string; fee: number; on: boolean; look: number; photo: string | null; jobs: number; happy: number; earned: number } | null;
@@ -30,7 +35,7 @@ export type AdminDid = {
 };
 
 export type Overview = {
-  people: number; newPeople: number; workers: number; workersOn: number;
+  people: number; newPeople: number; workers: number; workersOn: number; /** Sample workers the site may show. */ samples: number;
   done: number; doneThisWeek: number; money: number; waiting: number; going: number;
   look: { unchecked: number; unhappy: number; missed: number; sample: number; banned: number };
   newest: { people: AdminPerson[]; jobs: AdminJob[]; log: AdminDid[] };

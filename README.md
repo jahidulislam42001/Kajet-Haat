@@ -80,7 +80,7 @@ Every text there is written once in both languages, side by side: `t("People", "
 
 ## Sample workers
 
-Made-up workers (`lib/people.ts`) are shown, marked “নমুনা”, for any work and area where no real worker is free. A sample worker says yes about six seconds after being called and has no phone number. Set `SAMPLE_WORKERS=false` to hide them.
+Made-up workers (`lib/people.ts`) are shown, marked “নমুনা”, for any work and area where no real worker is free. A sample worker says yes about six seconds after being called and has no phone number. Admins find them on the People page, after the real people, and can take one off the site or bring them back. Which ones are hidden is kept in the database. Set `SAMPLE_WORKERS=false` to hide them all.
 
 ## Putting it online
 

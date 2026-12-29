@@ -19,10 +19,10 @@ export function PersonLine({ p }: { p: AdminPerson }) {
       {face(p)}
       <span className="entry-words">
         <b>{p.name}</b>
-        <span><span className="whole">{w.phone(p.phone)}</span>, {w.area(p.area)}</span>
+        <span>{!p.sample && <><span className="whole">{w.phone(p.phone)}</span>, </>}{w.area(p.area)}</span>
         <span>{work(p, w)}</span>
       </span>
-      {p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : !p.checked && <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>}
+      {p.sample ? <span className="marks"><Mark>{t("Sample", "নমুনা")}</Mark>{p.sample.hidden && <Mark tone="bad">{t("Hidden", "লুকানো")}</Mark>}</span> : p.banned ? <Mark tone="bad">{t("Banned", "আটকানো")}</Mark> : !p.checked && <Mark tone="wait">{t("Number not checked", "নম্বর যাচাই হয়নি")}</Mark>}
     </>
   );
 }

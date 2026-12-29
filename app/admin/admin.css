@@ -23,7 +23,7 @@ img.initial { padding: 0; }
 .cover { background: var(--khata); color: #fff; }
 .cover-in { max-width: 1160px; margin: 0 auto; padding: 26px var(--edge) 30px; display: grid; gap: 14px; }
 .cover p { color: #f3d9c4; } .cover a { color: #fff; text-underline-offset: 4px; }
-.sums { display: grid; grid-template-columns: 1fr 1fr; min-height: 236px; }
+.sums { display: grid; grid-template-columns: 1fr 1fr; min-height: 260px; }
 .sums div { border-top: 1px solid rgb(255 243 220 / 0.32); padding: 14px 12px 16px 0; display: grid; align-content: start; }
 .sums dt { color: #f3d9c4; } .sums dd { font-weight: 450; font-size: 16px; color: #f3d9c4; }
 .sums dd:nth-of-type(1) { font-size: clamp(27px, 7.6vw, 44px); line-height: 1.25; font-weight: 680; font-stretch: 90%; color: #fff; }
@@ -81,7 +81,7 @@ img.initial { padding: 0; }
 
 @media (min-width: 760px) {
   .khata nav a { font-size: 18px; } .khata nav a[aria-current] { color: #fff; box-shadow: none; } .khata nav { margin-left: auto; color: #f3d9c4; } .khata nav + .tongue { margin-left: 0; }
-  .sums { grid-template-columns: repeat(4, auto); justify-content: space-between; min-height: 118px; border-top: 1px solid rgb(255 243 220 / 0.32); }
+  .sums { grid-template-columns: repeat(4, auto); justify-content: space-between; min-height: 142px; border-top: 1px solid rgb(255 243 220 / 0.32); }
   .sums div { border-top: 0; padding-top: 18px; padding-right: 24px; }
   .halves { grid-template-columns: 1fr 1fr; gap: 48px 56px; }
   .entry { flex-wrap: nowrap; } .marks { justify-content: flex-end; }

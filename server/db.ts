@@ -117,6 +117,8 @@ const adminLogSchema = new Schema<AdminLogDoc>({
   _id: text, adminId: { type: String, default: "" }, adminName: text, action: text, kind: text, targetId: { type: String, default: "" },
   targetName: { type: String, default: "" }, about: { type: String, default: "" }, count: { type: Number, default: 0 }, reason: { type: String, default: "" }, createdAt: { ...now, index: true },
 }, options);
+/** A sample worker (lib/people.ts) an admin has taken off the site. Bringing them back removes this. */
+const hiddenSampleSchema = new Schema<{ _id: string; hiddenAt: Date }>({ _id: text, hiddenAt: now }, options);
 const metaSchema = new Schema<{ _id: string; version: number }>({ _id: text, version: Number }, options);
 
 // The development server loads this file again after every change, so an existing model is reused.
@@ -130,6 +132,7 @@ export const Admin = model<AdminDoc>("Admin", adminSchema);
 export const AdminSession = model<AdminSessionDoc>("AdminSession", adminSessionSchema);
 export const AdminLink = model<AdminLinkDoc>("AdminLink", adminLinkSchema);
 export const AdminLog = model<AdminLogDoc>("AdminLog", adminLogSchema);
+export const HiddenSample = model<{ _id: string; hiddenAt: Date }>("HiddenSample", hiddenSampleSchema);
 const Meta = model<{ _id: string; version: number }>("Meta", metaSchema);
 
 mongoose.set("bufferCommands", false); // fail straight away instead of waiting while disconnected

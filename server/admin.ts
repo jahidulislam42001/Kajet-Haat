@@ -5,12 +5,12 @@ import { AdminLog, File, Job, User, type AdminDoc, type AdminLogDoc, type JobDoc
 import { fileUrl, sendFile } from "./files.ts";
 import * as admins from "./admins.ts";
 import { says, t } from "./lang.ts";
-import { contains, Look, pageOf, personWords, type Looked } from "./lists.ts";
+import { contains, Look, meanings, ON_A_PAGE, pageOf, personWords, type Looked } from "./lists.ts";
 import { letters, onThisComputer } from "./mail.ts";
 import * as records from "./records.ts";
 import { tooLate, Trouble } from "./trouble.ts";
-import { ban, forgetMe, passTime, record, removeJobs, stopJob } from "./work.ts";
-import type { AdminDid, AdminJob, AdminPerson, Overview, Page } from "../lib/admin-types.ts";
+import { allSamples, ban, forgetMe, hideSample, passTime, record, removeJobs, showSample, stopJob } from "./work.ts";
+import type { AdminDid, AdminJob, AdminPerson, Overview, Page, People } from "../lib/admin-types.ts";
 import { workerById as sampleById } from "../lib/people.ts";
 
 const DAY = 86_400_000;
@@ -22,7 +22,9 @@ const Reason = z.object({ reason: z.string().trim().min(3, says("Write the reaso
 
 const PEOPLE: Record<string, QueryFilter<UserDoc>> = {
   workers: { worker: { $ne: null } }, customers: { worker: null }, banned: { bannedAt: { $ne: null } }, unchecked: { checkedAt: null, bannedAt: null },
+  sample: { _id: { $in: [] } }, // only sample workers, and they are not in the database
 };
+const WITH_SAMPLES = ["workers", "sample"]; // and when everyone is shown
 async function seePeople(users: UserDoc[]): Promise<AdminPerson[]> {
   const ids = users.map((u) => u._id);
   const [calls, done, earned] = await Promise.all([
@@ -33,16 +35,39 @@ async function seePeople(users: UserDoc[]): Promise<AdminPerson[]> {
   const called = new Map(calls.map((c) => [c._id, c.n])), money = new Map(earned.map((c) => [c._id, c.n]));
   return users.map((u) => ({
     id: u._id, name: u.name, phone: u.phone, area: u.worker?.area ?? u.area, createdAt: u.createdAt.getTime(),
-    banned: u.bannedAt ? { at: u.bannedAt.getTime(), reason: u.banReason ?? "" } : null, checked: Boolean(u.checkedAt), calls: called.get(u._id) ?? 0,
+    banned: u.bannedAt ? { at: u.bannedAt.getTime(), reason: u.banReason ?? "" } : null, checked: Boolean(u.checkedAt), calls: called.get(u._id) ?? 0, sample: null,
     worker: u.worker && {
       trades: u.worker.trades, area: u.worker.area, fee: u.worker.fee, on: u.worker.on, look: u.worker.look, photo: fileUrl(u.worker.photoId),
       jobs: done.get(u._id)?.jobs ?? 0, happy: done.get(u._id)?.happy ?? 0, earned: money.get(u._id) ?? 0,
     },
   }));
 }
-async function people({ q, show, page }: Looked): Promise<Page<AdminPerson>> {
-  const { rows, ...rest } = await pageOf(User, { $and: [PEOPLE[show] ?? {}, q ? { $or: personWords(q) } : {}] }, page);
-  return { ...rest, items: await seePeople(rows) };
+type Sample = Awaited<ReturnType<typeof allSamples>>[number];
+/** A sample worker has no number and never joined. How many jobs and happy customers is made up, and the same as people see on the site. */
+const seeSample = (w: Sample): AdminPerson => ({
+  id: w.id, name: w.name, phone: "", area: w.area, createdAt: 0, banned: null, checked: false, calls: 0, sample: { hidden: w.hidden },
+  worker: { trades: [w.trade], area: w.area, fee: w.fee, on: true, look: w.look, photo: null, jobs: w.jobs, happy: w.happy, earned: 0 },
+});
+async function findSamples(q: string) {
+  const words = meanings(q);
+  return (await allSamples()).filter((w) => w.id === q || words.every((m) => m.has.test(w.name) || m.trades.includes(w.trade) || m.areas.includes(w.area)));
+}
+/** Real people first, the newest on top, and the sample workers after them. */
+async function people({ q, show, page }: Looked): Promise<People> {
+  const words = meanings(q).map(({ has, trades, areas }) => ({ $or: [{ name: has }, { "worker.trades": { $in: trades } }, { "worker.area": { $in: areas } }, { worker: null, area: { $in: areas } }] }));
+  const filter: QueryFilter<UserDoc> = { $and: [PEOPLE[show] ?? {}, q ? { $or: [...personWords(q), { $and: words }] } : {}] };
+  const [real, samples] = await Promise.all([User.countDocuments(filter), WITH_SAMPLES.includes(show) || !PEOPLE[show] ? findSamples(q) : []]);
+  const total = real + samples.length, pages = Math.max(1, Math.ceil(total / ON_A_PAGE)), at = Math.min(page, pages), from = (at - 1) * ON_A_PAGE;
+  const rows = from < real ? await User.find(filter).sort({ createdAt: -1, _id: 1 }).skip(from).limit(ON_A_PAGE).lean() : [];
+  const items = [...(await seePeople(rows)), ...samples.slice(Math.max(0, from - real), Math.max(0, from + ON_A_PAGE - real)).map(seeSample)];
+  return { items, total, page: at, pages, samples: samples.length };
+}
+async function changeSample(admin: AdminDoc, id: string, what: string) {
+  const w = (await allSamples()).find((x) => x.id === id);
+  if (!w) throw nothing();
+  const hide = what === "hide";
+  if (await (hide ? hideSample : showSample)(id)) await admins.note(admin, what, "sample", { id, name: w.name, about: w.trade });
+  return { item: seeSample({ ...w, hidden: hide }) };
 }
 async function changePerson(admin: AdminDoc, id: string, what: string, body: unknown) {
   const u = await User.findById(id).lean();
@@ -91,7 +116,8 @@ async function jobs({ q, show, page }: Looked): Promise<Page<AdminJob>> {
   const and: QueryFilter<JobDoc>[] = [JOBS[show] ?? {}];
   if (q) {
     const who = (await User.find({ $or: personWords(q) }, "_id").limit(500).lean()).map((u) => u._id);
-    and.push({ $or: [{ _id: q }, { note: contains(q) }, { customerName: contains(q) }, { customerId: { $in: who } }, { workerId: { $in: who } }, { askedId: { $in: who } }] });
+    const samples = (await allSamples()).filter((w) => w.id === q || contains(q).test(w.name)).map((w) => w.id);
+    and.push({ $or: [{ _id: q }, { note: contains(q) }, { customerName: contains(q) }, { customerId: { $in: who } }, { workerId: { $in: who } }, { askedId: { $in: who } }, { sampleId: { $in: samples } }] });
   }
   const { rows, ...rest } = await pageOf(Job, { $and: and }, page);
   return { ...rest, items: await seeJobs(rows) };
@@ -124,14 +150,14 @@ async function log({ page }: Looked): Promise<Page<AdminDid>> {
 async function overview(): Promise<Overview> {
   await passTime();
   const week = { createdAt: { $gte: new Date(Date.now() - 7 * DAY) } }, real = { sampleId: null };
-  const [n, m, newPeople, newJobs, newLog] = await Promise.all([
+  const [n, m, newPeople, newJobs, newLog, samples] = await Promise.all([
     Promise.all([{}, week, PEOPLE.workers, { "worker.on": true, bannedAt: null }, PEOPLE.unchecked, PEOPLE.banned].map((f) => User.countDocuments(f))),
     Promise.all([{ ...real, status: "done" }, { ...real, ...week, status: "done" }, { ...real, status: "open" }, { ...real, status: "accepted" }, { ...real, mood: 1 }, { ...real, ...week, status: "missed" }, { ...week, ...JOBS.sample }].map((f) => Job.countDocuments(f as QueryFilter<JobDoc>))),
-    User.find().sort({ createdAt: -1 }).limit(5).lean(), Job.find().sort({ createdAt: -1 }).limit(5).lean(), AdminLog.find().sort({ createdAt: -1 }).limit(5).lean(),
+    User.find().sort({ createdAt: -1 }).limit(5).lean(), Job.find().sort({ createdAt: -1 }).limit(5).lean(), AdminLog.find().sort({ createdAt: -1 }).limit(5).lean(), allSamples(),
   ]);
   const [sum] = await Job.aggregate<{ money: number }>([{ $match: { ...real, status: "done" } }, { $group: { _id: null, money: { $sum: { $ifNull: ["$paid", { $ifNull: ["$got", 0] }] } } } }]);
   return {
-    people: n[0], newPeople: n[1], workers: n[2], workersOn: n[3], done: m[0], doneThisWeek: m[1], money: sum?.money ?? 0, waiting: m[2], going: m[3],
+    people: n[0], newPeople: n[1], workers: n[2], workersOn: n[3], samples: samples.filter((w) => !w.hidden).length, done: m[0], doneThisWeek: m[1], money: sum?.money ?? 0, waiting: m[2], going: m[3],
     look: { unchecked: n[4], banned: n[5], unhappy: m[4], missed: m[5], sample: m[6] },
     newest: { people: await seePeople(newPeople), jobs: await seeJobs(newJobs), log: newLog.map(did) },
   };
@@ -172,6 +198,8 @@ export async function answerAdmin(r: Request, path: string, ip: string, readBody
   }
   const [, list, id, what] = path.match(/^(people|jobs)\/([0-9a-f]{24})\/(\w+)$/) ?? [];
   if (list && r.method === "POST") return { body: await (list === "people" ? changePerson : changeJob)(admin, id, what, await readBody()) };
+  const [, sample, how] = path.match(/^people\/([a-z0-9-]{1,60})\/(hide|show)$/) ?? [];
+  if (sample && r.method === "POST") return { body: await changeSample(admin, sample, how) };
   const shelf = path.match(/^records\/(\w+)$/)?.[1];
   if (shelf && r.method === "GET") return { body: await records.see(shelf, look(), admin, session) };
   if (shelf && r.method === "POST") return { body: { deleted: await records.remove(shelf, await readBody(), admin, session) } };

@@ -37,13 +37,13 @@ export function Search({ q, hint, onSearch }: { q: string; hint: string; onSearc
 
 export type Change = (what: string, body?: object) => Promise<boolean>;
 /** A list to search and narrow down. Tapping a line opens everything about it, with what can be done. */
-export function List<T extends { id: string }>({ name, title, count, hint, shows, line, detail, label }: {
-  name: "people" | "jobs"; title: string; count: (n: number) => string; hint: string; shows: [string, string][];
+export function List<T extends { id: string }, P extends Page<T> = Page<T>>({ name, title, count, hint, shows, line, detail, label }: {
+  name: "people" | "jobs"; title: string; count: (page: P) => string; hint: string; shows: [string, string][];
   line: (x: T) => React.ReactNode; detail: (x: T, change: Change, busy: boolean) => React.ReactNode; label: (x: T) => string;
 }) {
   const { t } = useWords();
   const { q, show, page, go } = useLook();
-  const { data, trouble, old, reload } = useAsk<Page<T>>(`${name}?${new URLSearchParams({ q, show: show || "all", page: String(page) })}`);
+  const { data, trouble, old, reload } = useAsk<P>(`${name}?${new URLSearchParams({ q, show: show || "all", page: String(page) })}`);
   const [open, setOpen] = useState<T | null>(null);
   const { act, busy, trouble: failed, clear } = useAct();
   const change: Change = (what, body = {}) => act(async () => {
@@ -52,14 +52,14 @@ export function List<T extends { id: string }>({ name, title, count, hint, shows
   });
   return (
     <section className="page desk">
-      <div className="line"><h1>{title}</h1>{data && <p className="soft" role="status">{count(data.total)}</p>}</div>
+      <div className="line"><h1>{title}</h1>{data && <p className="soft" role="status">{count(data)}</p>}</div>
       <Search q={q} hint={hint} onSearch={(text) => go({ q: text, page: "" })} />
       <div className="chips" role="group" aria-label={t("What to show", "কোনগুলো দেখাব")}>{shows.map(([id, text]) => <button type="button" key={id} aria-pressed={id === show} onClick={() => go({ show: id, page: "" })}>{text}</button>)}</div>
       {trouble ? <Broken text={trouble} retry={reload} /> : !data ? <p role="status">{t("Loading…", "খুঁজছি…")}</p> : (
         <>
           {data.items.length
             ? <ul className="ledger" data-old={old || undefined}>{data.items.map((x) => <li key={x.id}><button type="button" className="entry" onClick={() => { clear(); setOpen(x); }}>{line(x)}<span className="turn"><Icon name="back" /></span></button></li>)}</ul>
-            : <p className="none">{q ? t("Nothing found with this name or number. Try something else.", "এই নামে বা নম্বরে কিছু পাওয়া গেল না। অন্য কিছু লিখে দেখুন।") : t("Nothing here right now.", "এখানে এখন কিছু নেই।")}</p>}
+            : <p className="none">{q ? t("Nothing was found. Try something else.", "কিছু পাওয়া গেল না। অন্য কিছু লিখে দেখুন।") : t("Nothing here right now.", "এখানে এখন কিছু নেই।")}</p>}
           <Pages page={data.page} pages={data.pages} go={(n) => { go({ page: String(n) }); window.scrollTo(0, 0); }} />
         </>
       )}

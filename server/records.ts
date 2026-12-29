@@ -2,7 +2,8 @@
  * The admin's view of the database: every kind of thing in it, already in words, and what goes with it when it is deleted.
  * Only what is written out here is ever shown. Never add a PIN, a password, the _id of a sign-in or of an emailed link,
  * somebody's home address, or what they said or photographed.
- * Not listed at all: the limits on trying (they hold internet addresses) and the log, which nobody can delete.
+ * Not listed at all: the limits on trying (they hold internet addresses), the log, which nobody can delete,
+ * and which sample workers are hidden, which is changed on the People page.
  */
 import mongoose, { type Model, type QueryFilter } from "mongoose";
 import { z } from "zod";

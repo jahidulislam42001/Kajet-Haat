@@ -82,16 +82,17 @@ export function Pages({ page, pages, go }: { page: number; pages: number; go: (n
 
 /** Read as a sentence: who, what they did, and to whom. */
 const DID: Record<string, readonly [en: string, bn: string]> = {
+  hide: ["hid", "সাইট থেকে লুকিয়েছেন"], show: ["brought back", "সাইটে আবার দেখিয়েছেন"],
   ban: ["banned", "আটকে দিয়েছেন"], unban: ["unbanned", "আবার চালু করেছেন"], check: ["checked the number of", "নম্বর যাচাই করেছেন"], uncheck: ["undid the number check of", "নম্বর যাচাই তুলে নিয়েছেন"],
   stop: ["stopped the job", "কাজ বন্ধ করেছেন"], clear: ["deleted from the database:", "ডাটাবেজ থেকে মুছেছেন"],
   approve: ["approved the admin account of", "অ্যাডমিন বানিয়েছেন"], reject: ["refused the admin account of", "অ্যাডমিন হতে দেননি"], remove: ["took away the admin access of", "অ্যাডমিন থেকে বাদ দিয়েছেন"],
   "delete person": ["deleted the account of", "অ্যাকাউন্ট মুছে ফেলেছেন"], "delete job": ["deleted the job", "কাজ মুছে ফেলেছেন"], "delete admin": ["deleted the admin account of", "অ্যাডমিন অ্যাকাউন্ট মুছে ফেলেছেন"],
 };
-const BAD = ["ban", "delete", "stop", "clear", "reject", "remove"];
+const BAD = ["ban", "hide", "delete", "stop", "clear", "reject", "remove"];
 export function Did({ l }: { l: AdminDid }) {
   const w = useWords(), { t } = w;
   const did = DID[l.action] ?? DID[`${l.action} ${l.kind}`] ?? [l.action, l.action];
-  const target = l.kind === "job" && l.about ? w.job(l.about, l.target) : l.kind === "data" ? `${w.shelf(l.about)}, ${t(w.num(l.count), `${w.num(l.count)}টা`)}` : l.target;
+  const target = l.kind === "job" && l.about ? w.job(l.about, l.target) : l.kind === "data" ? `${w.shelf(l.about)}, ${t(w.num(l.count), `${w.num(l.count)}টা`)}` : l.kind === "sample" ? `${l.target} (${t("sample", "নমুনা")})` : l.target;
   return (
     <li className="did" data-tone={BAD.includes(l.action) ? "bad" : undefined}>
       <p><b>{l.who || t("The owner", "মালিক")}</b> {t(did[0], `${did[1]}:`)} <b>{target}</b></p>
